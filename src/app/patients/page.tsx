@@ -88,10 +88,13 @@ export default function PatientsPage() {
               className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white"
             >
               <option value="all">ทุกสิทธิการรักษา</option>
-              <option value="จ่ายเอง">จ่ายเอง (Self-pay)</option>
-              <option value="ประกันสังคม (สปส.)">ประกันสังคม (สปส.)</option>
-              <option value="สปสช. (บัตรทอง)">สปสช. (บัตรทอง)</option>
-              <option value="ประกันคู่สัญญา">ประกันคู่สัญญา</option>
+              <option value="จ่ายเอง">ชำระเงินเอง (Self-Pay)</option>
+              <option value="ประกันสังคม (สปส.)">สิทธิประกันสังคม (900 บาท/ปี)</option>
+              <option value="สปสช. (บัตรทอง)">สปสช. (บัตรทอง 30 บาท)</option>
+              <option value="สิทธิข้าราชการ / กรมบัญชีกลาง">สิทธิข้าราชการ / กรมบัญชีกลาง</option>
+              <option value="ประกันสุขภาพเอกชน (AIA / FWD / เมืองไทย / อลิอันซ์ ฯลฯ)">ประกันสุขภาพเอกชน / ประกันกลุ่ม</option>
+              <option value="ประกันคู่สัญญา / สวัสดิการบริษัท">สวัสดิการบริษัทคู่สัญญา</option>
+              <option value="สวัสดิการนักเรียน / นักศึกษา">สวัสดิการนักเรียน / นักศึกษา</option>
             </select>
           </div>
 

@@ -63,7 +63,7 @@ export default function TvQueueDisplayPage() {
 
   useEffect(() => {
     fetchTodayQueue();
-    const interval = setInterval(fetchTodayQueue, 4000);
+    const interval = setInterval(fetchTodayQueue, 60000); // 60s background sync
 
     // Clock ticker
     const updateClock = () => {

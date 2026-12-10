@@ -28,8 +28,12 @@ export default function PatientProfilePage() {
   const patientId = params.id as string;
 
   const [patient, setPatient] = useState<any | null>(null);
+  const [doctors, setDoctors] = useState<any[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<string>('general');
   const [loading, setLoading] = useState(true);
+  const [workflowLoading, setWorkflowLoading] = useState(false);
+  const [workflowFeedback, setWorkflowFeedback] = useState<string | null>(null);
 
   // Deposit modal state
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
@@ -48,15 +52,83 @@ export default function PatientProfilePage() {
   const fetchPatient = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/patients/${patientId}`);
+      const [res, setRes] = await Promise.all([
+        fetch(`/api/patients/${patientId}`),
+        fetch('/api/settings'),
+      ]);
       const data = await res.json();
+      const setData = await setRes.json();
       if (data?.patient) {
         setPatient(data.patient);
       }
+      if (setData?.doctors) setDoctors(setData.doctors);
+      if (setData?.rooms) setRooms(setData.rooms);
     } catch (e) {
       console.error(e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Start immediate Walk-in Queue & optionally jump straight to EMR
+  const handleQuickStartQueue = async (goToEmr: boolean = false) => {
+    if (!patient) return;
+    setWorkflowLoading(true);
+    setWorkflowFeedback(null);
+    try {
+      const docId = patient.attendingDoctorId || doctors[0]?.id;
+      const doc = doctors.find((d) => d.id === docId) || doctors[0];
+      const rmId = doc?.defaultRoomId || rooms[0]?.id;
+
+      const res = await fetch('/api/queue/checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: patient.id,
+          doctorId: docId,
+          roomId: rmId,
+          notes: 'เปิดคิวตรวจจากหน้าแฟ้มประวัติคนไข้',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'ไม่สามารถออกคิวได้');
+
+      if (goToEmr && data.visit?.id) {
+        await fetch(`/api/queue/${data.visit.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'IN_EXAM' }),
+        });
+        router.push(`/emr/${data.visit.id}`);
+        return;
+      }
+
+      setWorkflowFeedback(`✓ ออกคิวตรวจ #${data.visit?.queueNumber} ให้คนไข้เรียบร้อยแล้ว — ขั้นตอนถัดไป: กด "เข้าห้องตรวจ & บันทึก EMR"`);
+      await fetchPatient();
+    } catch (err: any) {
+      setWorkflowFeedback(`⚠️ ${err.message}`);
+    } finally {
+      setWorkflowLoading(false);
+    }
+  };
+
+  const handleAdvanceVisitStatus = async (visitId: string, nextStatus: string, redirectUrl?: string) => {
+    setWorkflowLoading(true);
+    try {
+      await fetch(`/api/queue/${visitId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (redirectUrl) {
+        router.push(redirectUrl);
+        return;
+      }
+      await fetchPatient();
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setWorkflowLoading(false);
     }
   };
 
@@ -143,6 +215,23 @@ export default function PatientProfilePage() {
     { key: 'documents', label: 'เอกสาร & X-Ray', icon: Paperclip },
   ];
 
+  // Determine current active visit (if any today or in-progress)
+  const activeVisit = (patient.visits || []).find((v: any) =>
+    ['WAITING_EXAM', 'IN_EXAM', 'WAITING_PAYMENT'].includes(v.status)
+  );
+  const latestCompletedVisit = (patient.visits || []).find((v: any) => v.status === 'COMPLETED');
+
+  // Determine 4-step workflow stage: 0 = No active queue, 1 = Waiting Exam, 2 = In Exam, 3 = Waiting Payment, 4 = Completed
+  const currentStage = activeVisit
+    ? activeVisit.status === 'WAITING_EXAM'
+      ? 1
+      : activeVisit.status === 'IN_EXAM'
+      ? 2
+      : 3
+    : latestCompletedVisit
+    ? 4
+    : 0;
+
   return (
     <div className="space-y-6">
       {/* Back Button & Patient Summary Header */}
@@ -226,6 +315,156 @@ export default function PatientProfilePage() {
             </div>
           </div>
         )}
+
+        {/* SMART CLINICAL WORKFLOW GUIDE BAR (แถบนำทางขั้นตอนการรักษา & บอกว่าต้องไปไหนต่อ) */}
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-sky-950 to-teal-950 text-white shadow-md space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-teal-400/20 border border-teal-300/30 text-teal-200 text-[11px] font-extrabold">
+                  สถานะและขั้นตอนถัดไป (Next Step Guide)
+                </span>
+                {activeVisit ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
+                    คิวปัจจุบัน #{activeVisit.queueNumber} ({activeVisit.visitNumber})
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-sky-200 text-xs font-bold">
+                    ยังไม่มีคิวที่เปิดอยู่ขณะนี้
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs sm:text-sm font-bold text-white">
+                {!activeVisit &&
+                  '👉 ขั้นตอนถัดไป: หากคนไข้มาที่คลินิกวันนี้ กดปุ่ม "1. ออกคิวรอตรวจ" หรือกด "2. เข้าห้องตรวจ & เปิดหน้า EMR ทันที" เพื่อเริ่มบันทึกการรักษาและคิดเงิน'}
+                {activeVisit?.status === 'WAITING_EXAM' &&
+                  `👉 สถานะตอนนี้: คนไข้เช็กอินรอเรียกตรวจอยู่ (คิว #${activeVisit.queueNumber}) — ขั้นตอนถัดไป: กดปุ่ม "เข้าห้องตรวจ & บันทึกหัตถการ (EMR)" เพื่อบันทึกการรักษาและสั่งยา`}
+                {activeVisit?.status === 'IN_EXAM' &&
+                  `👉 สถานะตอนนี้: กำลังตรวจรักษาในห้องตรวจ (${activeVisit.room?.name || 'ห้องตรวจ'}) — ขั้นตอนถัดไป: เปิดหน้า EMR เพื่อเพิ่มหัตถการเข้าบิล หรือกด "ตรวจเสร็จ • ส่งไปหน้าชำระเงิน"`}
+                {activeVisit?.status === 'WAITING_PAYMENT' &&
+                  `👉 สถานะตอนนี้: คุณหมอตรวจเสร็จแล้ว รอชำระเงินที่เคาน์เตอร์ — ขั้นตอนถัดไป: กดปุ่ม "ไปหน้าชำระเงิน & ออกใบเสร็จ" เพื่อรับเงินและปิดคิว`}
+              </p>
+            </div>
+
+            {/* Direct Next Action Buttons */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!activeVisit && (
+                <>
+                  <button
+                    type="button"
+                    disabled={workflowLoading}
+                    onClick={() => handleQuickStartQueue(false)}
+                    className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-sm transition-all"
+                  >
+                    1. ออกคิวรอตรวจวันนี้
+                  </button>
+                  <button
+                    type="button"
+                    disabled={workflowLoading}
+                    onClick={() => handleQuickStartQueue(true)}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-teal-400 hover:from-sky-400 hover:to-teal-300 text-slate-950 font-black text-xs shadow-md transition-all"
+                  >
+                    2. เข้าห้องตรวจ & เปิดหน้า EMR ทันที →
+                  </button>
+                </>
+              )}
+
+              {activeVisit?.status === 'WAITING_EXAM' && (
+                <button
+                  type="button"
+                  disabled={workflowLoading}
+                  onClick={() =>
+                    handleAdvanceVisitStatus(
+                      activeVisit.id,
+                      'IN_EXAM',
+                      `/emr/${activeVisit.id}`
+                    )
+                  }
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-sky-400 to-teal-300 hover:from-sky-300 hover:to-teal-200 text-slate-950 font-black text-xs shadow-md transition-all"
+                >
+                  ไปขั้นตอนที่ 2: เข้าห้องตรวจ & บันทึกหัตถการ (EMR) →
+                </button>
+              )}
+
+              {activeVisit?.status === 'IN_EXAM' && (
+                <>
+                  <Link
+                    href={`/emr/${activeVisit.id}`}
+                    className="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs shadow-md transition-all"
+                  >
+                    เปิดหน้าบันทึกการรักษา & สั่งยา (EMR) →
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={workflowLoading}
+                    onClick={() =>
+                      handleAdvanceVisitStatus(
+                        activeVisit.id,
+                        'WAITING_PAYMENT',
+                        `/billing?visitId=${activeVisit.id}`
+                      )
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shadow-md transition-all"
+                  >
+                    ไปขั้นตอนที่ 3: ส่งคิดเงิน & ออกใบเสร็จ →
+                  </button>
+                </>
+              )}
+
+              {activeVisit?.status === 'WAITING_PAYMENT' && (
+                <Link
+                  href={`/billing?visitId=${activeVisit.id}`}
+                  className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs shadow-md transition-all"
+                >
+                  ไปขั้นตอนที่ 3: รับชำระเงิน & ออกใบเสร็จทันที →
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* 4-Step Visual Stepper Progress */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10 text-[11px]">
+            {[
+              { step: 1, title: '1. เช็กอิน / รอเรียกตรวจ', desc: 'ออกหมายเลขคิวเข้าห้องตรวจ' },
+              { step: 2, title: '2. ห้องตรวจ & บันทึก EMR', desc: 'บันทึกผังฟัน หัตถการ และสั่งยา' },
+              { step: 3, title: '3. การเงิน & ออกบิล', desc: 'หักสิทธิประกันสังคม/มัดจำ & รับเงิน' },
+              { step: 4, title: '4. เสร็จสิ้น & นัดติดตาม', desc: 'พิมพ์ใบเสร็จ และตั้งเตือนนัดครั้งหน้า' },
+            ].map((item) => {
+              const isCurrent = currentStage === item.step;
+              const isPassed = currentStage > item.step;
+              return (
+                <div
+                  key={item.step}
+                  className={`p-2 rounded-xl border transition-all ${
+                    isCurrent
+                      ? 'bg-white/15 border-teal-300 text-white shadow-sm'
+                      : isPassed
+                      ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                      : 'bg-white/5 border-white/10 text-slate-400'
+                  }`}
+                >
+                  <div className="font-extrabold flex items-center justify-between">
+                    <span>{item.title}</span>
+                    {isCurrent && (
+                      <span className="px-1.5 py-0.2 rounded bg-teal-400 text-slate-950 text-[9px] font-black">
+                        ขั้นตอนนี้
+                      </span>
+                    )}
+                    {isPassed && <span className="text-emerald-300 font-black">✓</span>}
+                  </div>
+                  <p className="text-[10px] opacity-80 mt-0.5">{item.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          {workflowFeedback && (
+            <div className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold">
+              {workflowFeedback}
+            </div>
+          )}
+        </div>
 
         {/* Tabs Navigation */}
         <div className="flex border-b border-slate-200 overflow-x-auto no-scrollbar space-x-1">
@@ -324,6 +563,34 @@ export default function PatientProfilePage() {
           patientId={patientId}
           toothConditions={patient.toothConditions || []}
           onConditionAdded={fetchPatient}
+          onStartExamEmr={() => {
+            if (activeVisit) {
+              handleAdvanceVisitStatus(
+                activeVisit.id,
+                'IN_EXAM',
+                `/emr/${activeVisit.id}`
+              );
+            } else {
+              handleQuickStartQueue(true);
+            }
+          }}
+          onGoToPlans={(toothNo, condType) => {
+            setNewPlanTooth(toothNo);
+            if (condType === 'CARIES' || condType === 'FILLING') {
+              setNewPlanProcCode('D20');
+              setNewPlanProcName('อุดฟันคอมโพสิตเรซิน 1 ด้าน');
+              setNewPlanPrice('900');
+            } else if (condType === 'EXTRACTION') {
+              setNewPlanProcCode('D30');
+              setNewPlanProcName('ถอนฟันแท้ทั่วไป');
+              setNewPlanPrice('1000');
+            } else if (condType === 'CROWN') {
+              setNewPlanProcCode('D50');
+              setNewPlanProcName('ครอบฟัน Zirconia All-Ceramic');
+              setNewPlanPrice('12000');
+            }
+            setActiveTab('plans');
+          }}
         />
       )}
 

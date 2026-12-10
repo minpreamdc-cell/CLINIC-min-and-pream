@@ -29,6 +29,7 @@ export default function TodayQueueCalendarPage() {
     new Date().toISOString().split('T')[0]
   );
   const [viewMode, setViewMode] = useState<'ROOM' | 'DOCTOR'>('ROOM');
+  const [compactSchedule, setCompactSchedule] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
 
   const [appointments, setAppointments] = useState<any[]>([]);
@@ -87,7 +88,7 @@ export default function TodayQueueCalendarPage() {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 15000); // 15s live sync
+    const interval = setInterval(fetchData, 60000); // 60s live sync
     return () => clearInterval(interval);
   }, [selectedDate]);
 
@@ -482,179 +483,423 @@ export default function TodayQueueCalendarPage() {
         </div>
       </div>
 
-      {/* Main Calendar View: Switch columns between Room & Doctor */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-sky-600" />
-              <span>ตารางนัดหมายและตารางออกตรวจ</span>
-            </h2>
-            <p className="text-xs text-slate-500">
-              คลิกช่องเวลาว่างเพื่อเพิ่มนัดหมายทันที | สีประจำแพทย์และห้องตรวจ
-            </p>
+      {/* Main Calendar View: Clinical Smart Schedule Board */}
+      <div className="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+        {/* Top Toolbar & Status Legend */}
+        <div className="p-5 bg-gradient-to-r from-slate-50 via-white to-sky-50/40 border-b border-slate-200 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-600/20 shrink-0 mt-0.5">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                    ตารางนัดหมายและตารางออกตรวจคลินิก
+                  </h2>
+                  <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold">
+                    ทั้งหมด {appointments.length} นัดหมาย
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  คลิกช่องเวลาว่างเพื่อเพิ่มนัดหมายใหม่ทันที • การ์ดแสดงสีตามสถานะคิวจริงพร้อมปุ่มจัดการด่วน
+                </p>
+              </div>
+            </div>
+
+            {/* View Switchers & Compact Mode */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setCompactSchedule(!compactSchedule)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
+                  compactSchedule
+                    ? 'bg-amber-50 text-amber-800 border-amber-300 shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>{compactSchedule ? 'แสดงเฉพาะช่วงที่มีนัด' : 'ซ่อนช่องว่างทั้งหมด'}</span>
+              </button>
+
+              <div className="flex bg-slate-200/70 p-1 rounded-xl text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('ROOM')}
+                  className={`px-3.5 py-1.5 rounded-lg transition-all ${
+                    viewMode === 'ROOM'
+                      ? 'bg-white text-sky-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  แยกตามห้องตรวจ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('DOCTOR')}
+                  className={`px-3.5 py-1.5 rounded-lg transition-all ${
+                    viewMode === 'DOCTOR'
+                      ? 'bg-white text-sky-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  แยกตามทันตแพทย์
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-500">สลับมุมมอง:</span>
-            <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setViewMode('ROOM')}
-                className={`px-3 py-1 rounded-lg transition-all ${
-                  viewMode === 'ROOM'
-                    ? 'bg-white text-sky-800 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                แยกตามห้องตรวจ (Rooms)
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('DOCTOR')}
-                className={`px-3 py-1 rounded-lg transition-all ${
-                  viewMode === 'DOCTOR'
-                    ? 'bg-white text-sky-800 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                แยกตามทันตแพทย์ (Dentists)
-              </button>
+          {/* Color Legend Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70 text-[11px]">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="font-bold text-slate-500">สัญลักษณ์สถานะ:</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                <span className="w-3 h-3 rounded-md bg-sky-500 inline-block"></span>
+                นัดล่วงหน้า (รอเช็กอิน)
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                <span className="w-3 h-3 rounded-md bg-amber-500 inline-block"></span>
+                เช็กอินแล้ว (รอเรียกเข้าห้อง)
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                <span className="w-3 h-3 rounded-md bg-teal-500 inline-block"></span>
+                กำลังตรวจรักษาในห้อง
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                <span className="w-3 h-3 rounded-md bg-emerald-600 inline-block"></span>
+                ตรวจเสร็จ / รอชำระเงิน
+              </span>
             </div>
+            <span className="text-slate-400 hidden sm:inline">
+              💡 เอาเมาส์ชี้ที่ช่องว่างแล้วคลิกเพื่อล็อกคิวห้องตรวจได้ทันที
+            </span>
           </div>
         </div>
 
         {/* Calendar Grid */}
         <div className="overflow-x-auto">
-          <div className="min-w-[750px] border border-slate-200 rounded-xl overflow-hidden">
-            {/* Header Columns */}
+          <div className="min-w-[820px]">
+            {/* Rich Column Headers (Room & Doctor Summary Cards) */}
             <div
-              className="grid bg-slate-50 border-b border-slate-200 divide-x divide-slate-200 text-xs font-bold text-slate-700 text-center"
+              className="grid bg-slate-100/90 border-b border-slate-200 divide-x divide-slate-200"
               style={{
-                gridTemplateColumns: `80px repeat(${columns.length}, minmax(180px, 1fr))`,
+                gridTemplateColumns: `92px repeat(${columns.length}, minmax(260px, 1fr))`,
               }}
             >
-              <div className="p-3 bg-slate-100">เวลา</div>
-              {columns.map((col: any) => (
-                <div key={col.id} className="p-3 flex items-center justify-center gap-2">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: col.colorCode || '#0284c7' }}
-                  ></span>
-                  <span>{col.name || col.fullName}</span>
-                  {col.chairNumber && (
-                    <span className="text-[10px] text-slate-400 font-normal">
-                      ({col.chairNumber})
-                    </span>
-                  )}
-                  {col.specialty && (
-                    <span className="text-[10px] text-sky-600 font-normal">
-                      ({col.nickname})
-                    </span>
-                  )}
-                </div>
-              ))}
+              <div className="p-3.5 flex flex-col items-center justify-center bg-slate-100 text-slate-600">
+                <Clock className="w-4 h-4 text-slate-400 mb-1" />
+                <span className="text-xs font-extrabold">ช่วงเวลา</span>
+              </div>
+
+              {columns.map((col: any) => {
+                const colApps = appointments.filter((a) =>
+                  viewMode === 'ROOM' ? a.roomId === col.id : a.doctorId === col.id
+                );
+                const activeExamVisit = queueVisits.find(
+                  (v) =>
+                    v.status === 'IN_EXAM' &&
+                    (viewMode === 'ROOM' ? v.roomId === col.id : v.doctorId === col.id)
+                );
+                const waitingCount = queueVisits.filter(
+                  (v) =>
+                    v.status === 'WAITING_EXAM' &&
+                    (viewMode === 'ROOM' ? v.roomId === col.id : v.doctorId === col.id)
+                ).length;
+
+                return (
+                  <div
+                    key={col.id}
+                    className="p-3.5 bg-white flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="w-10 h-10 rounded-2xl flex items-center justify-center text-white font-black text-xs shadow-sm shrink-0"
+                        style={{ backgroundColor: col.colorCode || '#0284c7' }}
+                      >
+                        {viewMode === 'ROOM'
+                          ? col.name?.replace(/[^0-9]/g, '') || 'R'
+                          : col.nickname?.replace('หมอ', '') || 'DR'}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                            {col.name || col.fullName}
+                          </h3>
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {col.chairNumber
+                            ? `${col.chairNumber} • นัดวันนี้ ${colApps.length} เคส`
+                            : `${col.specialty || 'ทันตกรรมทั่วไป'} • นัดวันนี้ ${colApps.length} เคส`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Live Status Pill on Column Header */}
+                    <div className="shrink-0 text-right">
+                      {activeExamVisit ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-100 text-teal-800 text-[11px] font-extrabold border border-teal-200">
+                          <span className="w-2 h-2 rounded-full bg-teal-600 animate-ping"></span>
+                          กำลังตรวจ #{activeExamVisit.queueNumber}
+                        </span>
+                      ) : waitingCount > 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold border border-amber-200">
+                          รอเข้าห้อง {waitingCount} คิว
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                          ห้องว่างพร้อมรับเคส
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Time Slot Rows */}
-            <div className="divide-y divide-slate-100">
-              {timeSlots.map((timeStr) => (
-                <div
-                  key={timeStr}
-                  className="grid divide-x divide-slate-100 hover:bg-slate-50/50 transition-colors"
-                  style={{
-                    gridTemplateColumns: `80px repeat(${columns.length}, minmax(180px, 1fr))`,
-                  }}
-                >
-                  {/* Time label */}
-                  <div className="p-2 text-center text-xs font-mono font-medium text-slate-500 bg-slate-50/80">
-                    {timeStr}
-                  </div>
+            <div className="divide-y divide-slate-200/70">
+              {timeSlots
+                .filter((timeStr) => {
+                  if (!compactSchedule) return true;
+                  return appointments.some((a) => a.startTime <= timeStr && a.endTime > timeStr);
+                })
+                .map((timeStr) => {
+                  const isFullHour = timeStr.endsWith(':00');
+                  return (
+                    <div
+                      key={timeStr}
+                      className={`grid divide-x divide-slate-200/70 transition-colors ${
+                        isFullHour ? 'bg-white' : 'bg-slate-50/35'
+                      }`}
+                      style={{
+                        gridTemplateColumns: `92px repeat(${columns.length}, minmax(260px, 1fr))`,
+                      }}
+                    >
+                      {/* Time Column */}
+                      <div
+                        className={`p-2.5 flex flex-col items-center justify-center font-mono select-none ${
+                          isFullHour
+                            ? 'bg-slate-100/80 text-slate-800 font-extrabold text-xs'
+                            : 'bg-slate-50/80 text-slate-400 font-semibold text-[11px]'
+                        }`}
+                      >
+                        <span>{timeStr}</span>
+                        {isFullHour && (
+                          <span className="text-[9px] font-sans font-medium text-slate-400">น.</span>
+                        )}
+                      </div>
 
-                  {/* Columns for this time slot */}
-                  {columns.map((col: any) => {
-                    // Find active appointment matching this column and time slot
-                    const app = appointments.find((a) => {
-                      const matchesCol =
-                        viewMode === 'ROOM' ? a.roomId === col.id : a.doctorId === col.id;
-                      return matchesCol && a.startTime <= timeStr && a.endTime > timeStr;
-                    });
+                      {/* Room / Doctor Cells */}
+                      {columns.map((col: any) => {
+                        const app = appointments.find((a) => {
+                          const matchesCol =
+                            viewMode === 'ROOM' ? a.roomId === col.id : a.doctorId === col.id;
+                          return matchesCol && a.startTime <= timeStr && a.endTime > timeStr;
+                        });
 
-                    // Check if slot is blocked
-                    const isBlocked = blockedSlots.find((b) => {
-                      const matchesCol =
-                        viewMode === 'ROOM' ? b.roomId === col.id : b.doctorId === col.id;
-                      return matchesCol && b.startTime <= timeStr && b.endTime > timeStr;
-                    });
+                        const isBlocked = blockedSlots.find((b) => {
+                          const matchesCol =
+                            viewMode === 'ROOM' ? b.roomId === col.id : b.doctorId === col.id;
+                          return matchesCol && b.startTime <= timeStr && b.endTime > timeStr;
+                        });
 
-                    if (app) {
-                      const isStartOfApp = app.startTime === timeStr;
-                      return (
-                        <div
-                          key={col.id}
-                          className="p-1.5 min-h-[46px] bg-sky-50/80 border-l-4 border-sky-600"
-                        >
-                          {isStartOfApp && (
-                            <div className="flex flex-col text-xs leading-tight">
-                              <div className="flex items-center justify-between">
-                                <span className="font-bold text-sky-950">
-                                  {app.patient.firstNameTh} {app.patient.lastNameTh}
-                                </span>
-                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">
-                                  {app.startTime} - {app.endTime}
-                                </span>
-                              </div>
-                              <span className="text-[11px] text-sky-700">
-                                {app.typeName || 'นัดตรวจทั่วไป'} ({app.doctor.nickname})
-                              </span>
-                              {app.status === 'BOOKED' && !app.visit && (
-                                <div className="mt-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleCheckIn(app.id)}
-                                    className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold"
-                                  >
-                                    เช็กอินคิว
-                                  </button>
+                        if (app) {
+                          const isStartOfApp = app.startTime === timeStr;
+                          const visit = app.visit;
+                          const visitStatus = visit?.status;
+
+                          // Dynamic status styling
+                          let cardBg = 'bg-sky-50/90 border-sky-500';
+                          let badgeBg = 'bg-sky-100 text-sky-800 border-sky-200';
+                          let statusText = 'นัดล่วงหน้า';
+
+                          if (visitStatus === 'WAITING_EXAM') {
+                            cardBg = 'bg-amber-50/95 border-amber-500';
+                            badgeBg = 'bg-amber-100 text-amber-900 border-amber-300';
+                            statusText = `รอเรียกตรวจ (คิว #${visit.queueNumber})`;
+                          } else if (visitStatus === 'IN_EXAM') {
+                            cardBg = 'bg-teal-50/95 border-teal-600';
+                            badgeBg = 'bg-teal-100 text-teal-900 border-teal-300';
+                            statusText = `กำลังตรวจรักษา (คิว #${visit.queueNumber})`;
+                          } else if (
+                            visitStatus === 'WAITING_PAYMENT' ||
+                            visitStatus === 'COMPLETED'
+                          ) {
+                            cardBg = 'bg-emerald-50/90 border-emerald-600';
+                            badgeBg = 'bg-emerald-100 text-emerald-900 border-emerald-300';
+                            statusText =
+                              visitStatus === 'COMPLETED'
+                                ? 'ตรวจและชำระเงินเสร็จสิ้น'
+                                : 'ตรวจเสร็จ • รอชำระเงิน';
+                          }
+
+                          const hasAllergy =
+                            app.patient?.drugAllergies &&
+                            app.patient.drugAllergies !== 'ไม่มีประวัติแพ้ยา';
+
+                          return (
+                            <div
+                              key={col.id}
+                              className={`p-2 min-h-[60px] border-l-4 transition-all ${cardBg}`}
+                            >
+                              {isStartOfApp ? (
+                                <div className="space-y-2">
+                                  {/* Row 1: Patient Name, DN Badge & Time Range */}
+                                  <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <Link
+                                          href={`/patients/${app.patientId}`}
+                                          className="text-xs sm:text-sm font-extrabold text-slate-900 hover:text-sky-700 hover:underline truncate"
+                                        >
+                                          {app.patient.title || 'คุณ'}
+                                          {app.patient.firstNameTh} {app.patient.lastNameTh}
+                                        </Link>
+                                        <span className="px-1.5 py-0.5 rounded-md bg-white/90 border border-slate-200 text-slate-700 font-mono text-[10px] font-bold">
+                                          {app.patient.dn}
+                                        </span>
+                                        {hasAllergy && (
+                                          <span
+                                            className="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold flex items-center gap-0.5 shadow-sm"
+                                            title={`แพ้ยา: ${app.patient.drugAllergies}`}
+                                          >
+                                            <ShieldAlert className="w-2.5 h-2.5" />
+                                            แพ้ยา
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 mt-0.5">
+                                        <span className="font-bold text-sky-900">
+                                          🦷 {app.typeName || app.type?.name || 'ตรวจฟันทั่วไป'}
+                                        </span>
+                                        <span>•</span>
+                                        <span>
+                                          {viewMode === 'ROOM'
+                                            ? `แพทย์: ${app.doctor?.nickname || app.doctor?.fullName}`
+                                            : `ห้อง: ${app.room?.name}`}
+                                        </span>
+                                        {app.patient?.rights && (
+                                          <>
+                                            <span>•</span>
+                                            <span className="px-1.5 py-0.2 rounded bg-white/80 border border-slate-200 text-[10px] font-semibold text-slate-700">
+                                              {app.patient.rights}
+                                            </span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <span className="px-2 py-0.5 rounded-lg bg-slate-900/10 text-slate-900 font-mono text-[11px] font-extrabold whitespace-nowrap">
+                                      {app.startTime} - {app.endTime}
+                                    </span>
+                                  </div>
+
+                                  {/* Row 2: Status Badge & Direct Action Buttons */}
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-black/5">
+                                    <span
+                                      className={`px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${badgeBg}`}
+                                    >
+                                      {visit ? `✓ ${statusText}` : `🕒 ${statusText}`}
+                                    </span>
+
+                                    <div className="flex items-center gap-1.5">
+                                      {!visit && app.status === 'BOOKED' && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCheckIn(app.id)}
+                                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm transition-all flex items-center gap-1"
+                                        >
+                                          <UserCheck className="w-3 h-3" />
+                                          <span>เช็กอินรับคิว</span>
+                                        </button>
+                                      )}
+
+                                      {visit && visitStatus === 'WAITING_EXAM' && (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleCallQueueVoice({
+                                                ...visit,
+                                                patient: app.patient,
+                                                room: app.room,
+                                                doctor: app.doctor,
+                                              })
+                                            }
+                                            className="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold flex items-center gap-1"
+                                          >
+                                            <Volume2 className="w-3 h-3" />
+                                            <span>เรียกคิว</span>
+                                          </button>
+                                          <Link
+                                            href={`/emr/${visit.id}`}
+                                            onClick={() =>
+                                              handleUpdateVisitStatus(visit.id, 'IN_EXAM')
+                                            }
+                                            className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold shadow-sm"
+                                          >
+                                            เข้าตรวจ EMR
+                                          </Link>
+                                        </>
+                                      )}
+
+                                      {visit && visitStatus === 'IN_EXAM' && (
+                                        <Link
+                                          href={`/emr/${visit.id}`}
+                                          className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold shadow-sm"
+                                        >
+                                          เปิดหน้าตรวจ EMR
+                                        </Link>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="h-full flex items-center justify-between text-[11px] text-slate-500 px-1 italic">
+                                  <span>
+                                    ↳ ต่อเนื่อง: คุณ{app.patient.firstNameTh} (
+                                    {app.typeName || 'ทำหัตถการ'})
+                                  </span>
+                                  <span className="font-mono text-[10px]">
+                                    ถึง {app.endTime} น.
+                                  </span>
                                 </div>
                               )}
-                              {app.visit && (
-                                <span className="text-[10px] font-bold text-emerald-700 mt-0.5">
-                                  ✓ เช็กอินแล้ว (คิวที่ {app.visit.queueNumber})
-                                </span>
-                              )}
                             </div>
-                          )}
-                        </div>
-                      );
-                    }
+                          );
+                        }
 
-                    if (isBlocked) {
-                      return (
-                        <div
-                          key={col.id}
-                          className="p-1.5 min-h-[46px] bg-slate-100 text-slate-400 text-xs flex items-center justify-center italic"
-                        >
-                          ปิดรับนัด: {isBlocked.reason}
-                        </div>
-                      );
-                    }
+                        if (isBlocked) {
+                          return (
+                            <div
+                              key={col.id}
+                              className="p-2.5 min-h-[60px] bg-slate-100/90 border-l-4 border-slate-400 text-slate-500 text-xs flex items-center justify-center italic"
+                            >
+                              ⛔ ปิดรับนัด: {isBlocked.reason}
+                            </div>
+                          );
+                        }
 
-                    // Empty slot -> clickable
-                    return (
-                      <div
-                        key={col.id}
-                        onClick={() => handleSlotClick(timeStr, col.id)}
-                        className="p-1.5 min-h-[46px] cursor-pointer group flex items-center justify-center"
-                      >
-                        <span className="hidden group-hover:inline-block text-[11px] font-medium text-sky-600 bg-sky-50 px-2 py-0.5 rounded-lg border border-sky-200">
-                          + จองเวลานี้
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+                        // Empty Interactive Slot
+                        return (
+                          <div
+                            key={col.id}
+                            onClick={() => handleSlotClick(timeStr, col.id)}
+                            className="p-2 min-h-[60px] cursor-pointer group hover:bg-sky-50/60 transition-all flex items-center justify-center"
+                          >
+                            <div className="opacity-0 group-hover:opacity-100 transition-opacity w-full h-full min-h-[42px] rounded-xl border border-dashed border-sky-400 bg-white/90 flex items-center justify-center gap-1.5 text-xs font-bold text-sky-700 shadow-sm px-3 py-1.5">
+                              <PlusCircle className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                              <span>
+                                จองนัด {timeStr} น. ({col.name?.split(' ')[0] || col.nickname})
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
             </div>
           </div>
         </div>

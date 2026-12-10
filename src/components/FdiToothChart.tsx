@@ -15,6 +15,8 @@ interface Props {
   patientId: string;
   toothConditions: any[];
   onConditionAdded?: () => void;
+  onGoToPlans?: (toothNumber: string, conditionType: string) => void;
+  onStartExamEmr?: () => void;
   readOnly?: boolean;
 }
 
@@ -22,6 +24,8 @@ export default function FdiToothChart({
   patientId,
   toothConditions = [],
   onConditionAdded,
+  onGoToPlans,
+  onStartExamEmr,
   readOnly = false,
 }: Props) {
   const [activeTab, setActiveTab] = useState<'PERMANENT' | 'PRIMARY'>('PERMANENT');
@@ -30,6 +34,10 @@ export default function FdiToothChart({
   const [selectedSurfaces, setSelectedSurfaces] = useState<string[]>([]);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [justSavedInfo, setJustSavedInfo] = useState<{
+    tooth: string;
+    condition: string;
+  } | null>(null);
 
   // Group latest condition by tooth number
   const latestByTooth: Record<string, any> = {};
@@ -62,6 +70,10 @@ export default function FdiToothChart({
         }),
       });
       if (res.ok) {
+        setJustSavedInfo({
+          tooth: selectedTooth,
+          condition: selectedCondition,
+        });
         setNotes('');
         setSelectedSurfaces([]);
         if (onConditionAdded) onConditionAdded();
@@ -353,7 +365,10 @@ export default function FdiToothChart({
                 />
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] text-slate-500">
+                  💡 หลังกดบันทึกซี่ฟันแล้ว สามารถส่งไปสร้างแผนการรักษา หรือเปิดหน้าห้องตรวจ EMR เพื่อคิดเงินต่อได้ทันที
+                </span>
                 <button
                   type="button"
                   onClick={handleSaveCondition}
@@ -364,6 +379,50 @@ export default function FdiToothChart({
                   <span>{saving ? 'กำลังบันทึก...' : 'บันทึกประวัติซี่ฟันนี้'}</span>
                 </button>
               </div>
+
+              {/* Next Step Guide Banner after saving tooth condition */}
+              {justSavedInfo && justSavedInfo.tooth === selectedTooth && (
+                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 text-xs space-y-2 animate-in fade-in">
+                  <div className="flex items-center gap-2 font-extrabold text-emerald-900">
+                    <Check className="w-4 h-4 text-emerald-600" />
+                    <span>
+                      บันทึกสภาวะฟันซี่ {justSavedInfo.tooth} (
+                      {TOOTH_CONDITIONS_CONFIG[justSavedInfo.condition]?.label ||
+                        justSavedInfo.condition}
+                      ) เรียบร้อยแล้ว! เลือกขั้นตอนถัดไป:
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onStartExamEmr && (
+                      <button
+                        type="button"
+                        onClick={onStartExamEmr}
+                        className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-sm"
+                      >
+                        1. รักษาซี่นี้วันนี้เลย → เปิดหน้าห้องตรวจ & คิดเงิน (EMR)
+                      </button>
+                    )}
+                    {onGoToPlans && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onGoToPlans(justSavedInfo.tooth, justSavedInfo.condition)
+                        }
+                        className="px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-sm"
+                      >
+                        2. ยังไม่ทำวันนี้ → ส่งไปหน้า "แผนการรักษาล่วงหน้า (Plans)"
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setJustSavedInfo(null)}
+                      className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 font-semibold text-xs"
+                    >
+                      3. ตรวจและบันทึกซี่อื่นต่อ
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
