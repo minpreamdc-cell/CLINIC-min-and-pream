@@ -29,6 +29,8 @@ export default function PatientRecallCrmPage() {
     phone: string;
     message: string;
     key: string;
+    appointmentId?: string;
+    flexMeta?: any;
   } | null>(null);
 
   useEffect(() => {
@@ -39,9 +41,22 @@ export default function PatientRecallCrmPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const triggerLineMessage = (key: string, patientName: string, phone: string, message: string) => {
+  const triggerLineMessage = (
+    key: string,
+    patientName: string,
+    phone: string,
+    message: string,
+    options?: { appointmentId?: string; flexMeta?: any }
+  ) => {
     setLineSendError(null);
-    setPreviewLineModal({ key, patientName, phone, message });
+    setPreviewLineModal({
+      key,
+      patientName,
+      phone,
+      message,
+      appointmentId: options?.appointmentId,
+      flexMeta: options?.flexMeta,
+    });
   };
 
   const confirmSendLine = async () => {
@@ -54,7 +69,10 @@ export default function PatientRecallCrmPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: previewLineModal.phone,
+          appointmentId: previewLineModal.appointmentId,
           message: previewLineModal.message,
+          useFlex: true,
+          flexMeta: previewLineModal.flexMeta,
         }),
       });
       const resData = await res.json();
@@ -198,6 +216,16 @@ export default function PatientRecallCrmPage() {
                             {app.patient.title} {app.patient.firstNameTh} {app.patient.lastNameTh}
                           </Link>
                           <span className="text-slate-400">({app.patient.dn})</span>
+                          {app.status === 'CONFIRMED' && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                              ✓ ยืนยันแล้ว
+                            </span>
+                          )}
+                          {app.notes?.includes('ขอเลื่อนนัดผ่าน LINE') && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                              📅 ขอเลื่อนนัด
+                            </span>
+                          )}
                         </div>
                         <p className="text-slate-600">
                           หัตถการ: <strong>{app.typeName || 'นัดตรวจรักษา'}</strong> • แพทย์:{' '}
@@ -223,7 +251,18 @@ export default function PatientRecallCrmPage() {
                                   app.typeName || 'ตรวจฟัน'
                                 }" กับ ${app.doctor.nickname} ในวันที่ ${formatThaiDate(app.date)} เวลา ${
                                   app.startTime
-                                } น. หากต้องการเลื่อนนัดสามารถตอบกลับข้อความนี้ได้เลยนะคะ`
+                                } น. สามารถกดปุ่มด้านล่างเพื่อยืนยันหรือขอเลื่อนนัดได้เลยนะคะ`,
+                                {
+                                  appointmentId: app.id,
+                                  flexMeta: {
+                                    title: 'แจ้งเตือนและยืนยันนัดหมาย',
+                                    dateText: formatThaiDate(app.date),
+                                    timeText: app.startTime,
+                                    doctorName: app.doctor.nickname || app.doctor.fullName,
+                                    roomName: app.room.name,
+                                    procedureName: app.typeName || 'ตรวจฟัน',
+                                  },
+                                }
                               )
                             }
                             className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 shadow-sm"

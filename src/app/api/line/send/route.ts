@@ -2,10 +2,212 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 
+function buildClinicFlexMessage(params: {
+  clinicName: string;
+  title: string;
+  patientName: string;
+  message: string;
+  appointmentId?: string;
+  dateText?: string;
+  timeText?: string;
+  doctorName?: string;
+  roomName?: string;
+  procedureName?: string;
+}) {
+  const {
+    clinicName,
+    title,
+    patientName,
+    message,
+    appointmentId,
+    dateText,
+    timeText,
+    doctorName,
+    roomName,
+    procedureName,
+  } = params;
+
+  const infoRows: any[] = [];
+  if (procedureName) {
+    infoRows.push({
+      type: 'box',
+      layout: 'baseline',
+      spacing: 'sm',
+      contents: [
+        { type: 'text', text: 'รายการ', color: '#64748b', size: 'xs', flex: 2 },
+        { type: 'text', text: procedureName, color: '#0f172a', size: 'xs', weight: 'bold', flex: 5, wrap: true },
+      ],
+    });
+  }
+  if (dateText || timeText) {
+    infoRows.push({
+      type: 'box',
+      layout: 'baseline',
+      spacing: 'sm',
+      contents: [
+        { type: 'text', text: 'วัน-เวลา', color: '#64748b', size: 'xs', flex: 2 },
+        {
+          type: 'text',
+          text: `${dateText || ''} ${timeText ? `เวลา ${timeText} น.` : ''}`.trim(),
+          color: '#0369a1',
+          size: 'xs',
+          weight: 'bold',
+          flex: 5,
+          wrap: true,
+        },
+      ],
+    });
+  }
+  if (doctorName) {
+    infoRows.push({
+      type: 'box',
+      layout: 'baseline',
+      spacing: 'sm',
+      contents: [
+        { type: 'text', text: 'ทันตแพทย์', color: '#64748b', size: 'xs', flex: 2 },
+        {
+          type: 'text',
+          text: `${doctorName}${roomName ? ` (${roomName})` : ''}`,
+          color: '#0f172a',
+          size: 'xs',
+          weight: 'bold',
+          flex: 5,
+          wrap: true,
+        },
+      ],
+    });
+  }
+
+  const footerButtons: any[] = appointmentId
+    ? [
+        {
+          type: 'button',
+          style: 'primary',
+          color: '#059669',
+          height: 'sm',
+          action: {
+            type: 'postback',
+            label: '✅ ยืนยันมาตามนัด',
+            data: `action=confirm_appt&appointmentId=${appointmentId}`,
+            displayText: 'ยืนยันมาตามนัดค่ะ ✅',
+          },
+        },
+        {
+          type: 'button',
+          style: 'secondary',
+          color: '#fef3c7',
+          height: 'sm',
+          action: {
+            type: 'postback',
+            label: '📅 ขอเลื่อนนัด',
+            data: `action=reschedule_appt&appointmentId=${appointmentId}`,
+            displayText: 'ขอเลื่อนนัดค่ะ 📅',
+          },
+        },
+      ]
+    : [
+        {
+          type: 'button',
+          style: 'primary',
+          color: '#0284c7',
+          height: 'sm',
+          action: {
+            type: 'postback',
+            label: '📅 ติดต่อทำนัด / สอบถาม',
+            data: 'action=book_recall',
+            displayText: 'สนใจทำนัด / สอบถามเพิ่มเติมค่ะ 📅',
+          },
+        },
+      ];
+
+  return {
+    type: 'flex',
+    altText: message,
+    contents: {
+      type: 'bubble',
+      size: 'mega',
+      header: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#0284c7',
+        paddingAll: '16px',
+        contents: [
+          {
+            type: 'text',
+            text: clinicName,
+            color: '#e0f2fe',
+            size: 'xs',
+            weight: 'bold',
+          },
+          {
+            type: 'text',
+            text: `🦷 ${title}`,
+            color: '#ffffff',
+            size: 'md',
+            weight: 'bold',
+            margin: 'xs',
+          },
+        ],
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        spacing: 'md',
+        paddingAll: '16px',
+        contents: [
+          {
+            type: 'text',
+            text: `เรียน ${patientName}`,
+            weight: 'bold',
+            size: 'sm',
+            color: '#0f172a',
+          },
+          ...(infoRows.length > 0
+            ? [
+                {
+                  type: 'box',
+                  layout: 'vertical',
+                  backgroundColor: '#f8fafc',
+                  cornerRadius: '10px',
+                  paddingAll: '12px',
+                  spacing: 'sm',
+                  contents: infoRows,
+                },
+              ]
+            : []),
+          {
+            type: 'text',
+            text: message,
+            size: 'xs',
+            color: '#334155',
+            wrap: true,
+            lineSpacing: '4px',
+          },
+        ],
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        spacing: 'sm',
+        paddingAll: '12px',
+        contents: footerButtons,
+      },
+    },
+  };
+}
+
 export async function POST(req: NextRequest) {
   try {
     const user = await getCurrentUser();
-    const { patientId, phone, appointmentId, message, type = 'REMINDER' } = await req.json();
+    const {
+      patientId,
+      phone,
+      appointmentId,
+      message,
+      type = 'REMINDER',
+      useFlex = true,
+      flexMeta,
+    } = await req.json();
 
     if (!message) {
       return NextResponse.json({ error: 'กรุณาระบุข้อความที่ต้องการส่ง' }, { status: 400 });
@@ -47,6 +249,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const linePayloadMessage = useFlex
+      ? buildClinicFlexMessage({
+          clinicName: setting.clinicNameTh || 'คลินิกทันตกรรมหมอมิน หมอพรีม',
+          title: flexMeta?.title || (appointmentId ? 'แจ้งเตือนและยืนยันนัดหมาย' : 'ข้อความดูแลคนไข้'),
+          patientName: `${patient.title || 'คุณ'}${patient.firstNameTh} ${patient.lastNameTh}`,
+          message,
+          appointmentId,
+          dateText: flexMeta?.dateText,
+          timeText: flexMeta?.timeText,
+          doctorName: flexMeta?.doctorName,
+          roomName: flexMeta?.roomName,
+          procedureName: flexMeta?.procedureName,
+        })
+      : { type: 'text', text: message };
+
     const lineRes = await fetch('https://api.line.me/v2/bot/message/push', {
       method: 'POST',
       headers: {
@@ -55,7 +272,7 @@ export async function POST(req: NextRequest) {
       },
       body: JSON.stringify({
         to: patient.lineUserId,
-        messages: [{ type: 'text', text: message }],
+        messages: [linePayloadMessage],
       }),
     });
 
@@ -87,7 +304,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `ส่งข้อความ LINE ถึงคุณ${patient.firstNameTh} เรียบร้อยแล้ว`,
+      message: `ส่ง Flex Message LINE ถึงคุณ${patient.firstNameTh} เรียบร้อยแล้ว`,
     });
   } catch (error: any) {
     console.error('LINE send error:', error);
