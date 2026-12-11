@@ -1,0 +1,246 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { X, CalendarClock, AlertCircle } from 'lucide-react';
+
+interface RescheduleModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  appointment?: any | null;
+  visit?: any | null;
+  doctors: any[];
+  rooms: any[];
+}
+
+export default function RescheduleModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  appointment,
+  visit,
+  doctors,
+  rooms,
+}: RescheduleModalProps) {
+  const [date, setDate] = useState('');
+  const [startTime, setStartTime] = useState('09:00');
+  const [durationMinutes, setDurationMinutes] = useState(30);
+  const [doctorId, setDoctorId] = useState('');
+  const [roomId, setRoomId] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const isAppointment = Boolean(appointment);
+  const patient = appointment?.patient || visit?.patient;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setError('');
+    if (appointment) {
+      setDate(appointment.date || '');
+      setStartTime(appointment.startTime || '09:00');
+      setDurationMinutes(appointment.durationMinutes || 30);
+      setDoctorId(appointment.doctorId || '');
+      setRoomId(appointment.roomId || '');
+    } else if (visit) {
+      setDate(visit.visitDate || '');
+      setDoctorId(visit.doctorId || '');
+      setRoomId(visit.roomId || '');
+    }
+  }, [isOpen, appointment, visit]);
+
+  if (!isOpen || (!appointment && !visit)) return null;
+
+  const timeOptions: string[] = [];
+  for (let h = 9; h <= 21; h++) {
+    timeOptions.push(`${String(h).padStart(2, '0')}:00`);
+    timeOptions.push(`${String(h).padStart(2, '0')}:30`);
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      if (isAppointment && appointment) {
+        const res = await fetch(`/api/appointments/${appointment.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'RESCHEDULE',
+            date,
+            startTime,
+            durationMinutes: Number(durationMinutes),
+            doctorId,
+            roomId,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'ไม่สามารถเลื่อนนัดหมายได้');
+      } else if (visit) {
+        const res = await fetch(`/api/queue/${visit.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            doctorId,
+            roomId,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'ไม่สามารถย้ายห้อง/แพทย์ได้');
+      }
+
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      setError(err.message || 'เกิดข้อผิดพลาดในการบันทึก');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-sky-50 to-indigo-50 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+              <CalendarClock className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">
+                {isAppointment ? 'เลื่อนคิว / เปลี่ยนเวลานัดหมาย' : 'ย้ายห้องตรวจ / เปลี่ยนทันตแพทย์'}
+              </h3>
+              {patient && (
+                <p className="text-xs text-slate-600">
+                  คุณ{patient.firstNameTh} {patient.lastNameTh} ({patient.dn})
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-white/80 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {isAppointment && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    วันที่นัดใหม่
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    เวลาเริ่มใหม่
+                  </label>
+                  <select
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white"
+                  >
+                    {timeOptions.map((t) => (
+                      <option key={t} value={t}>
+                        {t} น.
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  ระยะเวลา (นาที)
+                </label>
+                <select
+                  value={durationMinutes}
+                  onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                  className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white"
+                >
+                  <option value={30}>30 นาที</option>
+                  <option value={60}>60 นาที (1 ชม.)</option>
+                  <option value={90}>90 นาที (1 ชม. 30 นาที)</option>
+                  <option value={120}>120 นาที (2 ชม.)</option>
+                </select>
+              </div>
+            </>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              ห้องตรวจ
+            </label>
+            <select
+              required
+              value={roomId}
+              onChange={(e) => setRoomId(e.target.value)}
+              className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white"
+            >
+              {rooms.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              ทันตแพทย์ผู้รักษา
+            </label>
+            <select
+              required
+              value={doctorId}
+              onChange={(e) => setDoctorId(e.target.value)}
+              className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white"
+            >
+              {doctors.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.fullName} {d.nickname ? `(${d.nickname})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 shadow-sm transition-colors"
+            >
+              {loading ? 'กำลังบันทึก...' : 'บันทึกการเลื่อนคิว'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

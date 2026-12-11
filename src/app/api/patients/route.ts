@@ -99,6 +99,7 @@ export async function POST(req: NextRequest) {
       currentMedications,
       marketingSource,
       notes,
+      photoDataUrl,
       checkDuplicateOnly = false,
       force = false,
     } = body;
@@ -203,6 +204,19 @@ export async function POST(req: NextRequest) {
         attendingDoctor: true,
       },
     });
+
+    if (photoDataUrl) {
+      await prisma.patientDocument.create({
+        data: {
+          patientId: patient.id,
+          category: 'GENERAL_DOC',
+          title: 'รูปถ่ายคนไข้',
+          fileUrl: String(photoDataUrl),
+          fileType: 'image/jpeg',
+          uploadedBy: 'เจ้าหน้าที่เคาน์เตอร์',
+        },
+      });
+    }
 
     return NextResponse.json({ success: true, patient });
   } catch (error: any) {

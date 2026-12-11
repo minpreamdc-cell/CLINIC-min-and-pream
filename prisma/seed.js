@@ -133,6 +133,7 @@ async function main() {
     data: {
       username: 'admin',
       passwordHash: defaultPassword,
+      pinCode: '1234',
       fullName: 'ทพ. มินตรา (เจ้าของคลินิก/ผู้ดูแล)',
       role: 'ADMIN',
       email: 'admin@minpreemdental.com',
@@ -146,6 +147,7 @@ async function main() {
     data: {
       username: 'counter',
       passwordHash: defaultPassword,
+      pinCode: '1234',
       fullName: 'คุณสมศรี บริการใจดี (เคาน์เตอร์)',
       role: 'COUNTER',
       phone: '081-111-2222',
@@ -158,6 +160,7 @@ async function main() {
     data: {
       username: 'doctormin',
       passwordHash: defaultPassword,
+      pinCode: '1234',
       fullName: 'ทพ. มินตรา รัตนเวชกุล',
       role: 'DENTIST',
       email: 'min@minpreemdental.com',
@@ -185,6 +188,7 @@ async function main() {
     data: {
       username: 'doctorpreem',
       passwordHash: defaultPassword,
+      pinCode: '1234',
       fullName: 'ทพญ. พรีมญา สิริวัชราภรณ์',
       role: 'DENTIST',
       email: 'preem@minpreemdental.com',
@@ -212,6 +216,7 @@ async function main() {
     data: {
       username: 'assistant',
       passwordHash: defaultPassword,
+      pinCode: '1234',
       fullName: 'คุณน้ำหวาน ผู้ช่วยทันตแพทย์',
       role: 'ASSISTANT',
       phone: '082-333-4444',
@@ -224,6 +229,7 @@ async function main() {
     data: {
       username: 'finance',
       passwordHash: defaultPassword,
+      pinCode: '1234',
       fullName: 'คุณบัญชา ฝ่ายการเงิน',
       role: 'FINANCE',
       phone: '083-555-6666',

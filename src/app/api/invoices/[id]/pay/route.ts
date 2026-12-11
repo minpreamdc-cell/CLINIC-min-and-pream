@@ -9,11 +9,7 @@ export async function POST(
   try {
     const user = await getCurrentUser();
     const body = await req.json();
-    const { payments, paymentDate, notes } = body;
-
-    if (!payments || !Array.isArray(payments) || payments.length === 0) {
-      return NextResponse.json({ error: 'กรุณาระบุรายการชำระเงิน' }, { status: 400 });
-    }
+    const { payments, paymentDate, notes, closeZeroBalance } = body;
 
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
 
@@ -32,6 +28,34 @@ export async function POST(
 
     if (invoice.status === 'PAID') {
       return NextResponse.json({ error: 'ใบแจ้งค่ารักษานี้ชำระครบถ้วนแล้ว ไม่สามารถรับชำระซ้ำได้' }, { status: 400 });
+    }
+
+    // Handle 0-baht / zero balanceDue invoice closure
+    if (closeZeroBalance && invoice.balanceDue <= 0.01) {
+      const updatedInvoice = await prisma.$transaction(async (tx) => {
+        const inv = await tx.invoice.update({
+          where: { id: invoice.id },
+          data: {
+            balanceDue: 0,
+            status: 'PAID',
+          },
+        });
+        await tx.visit.update({
+          where: { id: invoice.visitId },
+          data: { status: 'COMPLETED' },
+        });
+        return inv;
+      });
+
+      return NextResponse.json({
+        success: true,
+        invoice: updatedInvoice,
+        message: 'ปิดบิลยอด 0.00 บาทและเสร็จสิ้นคิวเรียบร้อยแล้ว',
+      });
+    }
+
+    if (!payments || !Array.isArray(payments) || payments.length === 0) {
+      return NextResponse.json({ error: 'กรุณาระบุรายการชำระเงิน' }, { status: 400 });
     }
 
     // Calculate total this batch

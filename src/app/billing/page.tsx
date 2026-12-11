@@ -82,7 +82,9 @@ function BillingContent() {
       if (preSelectedVisitId) {
         const found = invData.invoices?.find((i: any) => i.visitId === preSelectedVisitId);
         if (found) {
-          openPaymentModal(found);
+          if (found.balanceDue > 0) {
+            openPaymentModal(found);
+          }
         } else {
           // Trigger create invoice for visit
           const createRes = await fetch('/api/invoices', {
@@ -388,13 +390,17 @@ function BillingContent() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                      {inv.balanceDue > 0 && (
+                      {inv.status !== 'PAID' && (
                         <button
                           type="button"
                           onClick={() => openPaymentModal(inv)}
-                          className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow-sm text-[11px]"
+                          className={`px-3 py-1 text-white font-semibold rounded-lg shadow-sm text-[11px] ${
+                            inv.balanceDue > 0
+                              ? 'bg-emerald-600 hover:bg-emerald-700'
+                              : 'bg-sky-600 hover:bg-sky-700'
+                          }`}
                         >
-                          รับชำระเงิน
+                          {inv.balanceDue > 0 ? 'รับชำระเงิน' : 'ปิดบิล 0 บาท'}
                         </button>
                       )}
                       {inv.receipts && inv.receipts.length > 0 && (
@@ -548,6 +554,85 @@ function BillingContent() {
                 </div>
               </div>
 
+              {activeInvoice.status === 'PAID' ? (
+                <div className="space-y-4">
+                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs flex items-center gap-2.5 font-semibold">
+                    <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                    <div>
+                      <p className="text-sm font-bold">บิลนี้ชำระเงินครบถ้วนแล้ว</p>
+                      <p className="text-[11px] text-emerald-700 mt-0.5">
+                        ไม่มียอดค้างชำระเพิ่มเติม สามารถดูหรือพิมพ์ใบเสร็จรับเงินได้ด้านล่าง
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                    {activeInvoice.receipts && activeInvoice.receipts.length > 0 && (
+                      <Link
+                        href={`/billing/receipts/${activeInvoice.receipts[0].id}`}
+                        className="px-4 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl inline-flex items-center gap-1.5 shadow-sm"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>ดู / พิมพ์ใบเสร็จ</span>
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveInvoice(null)}
+                      className="px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl"
+                    >
+                      ปิดหน้าต่าง
+                    </button>
+                  </div>
+                </div>
+              ) : activeInvoice.balanceDue <= 0 ? (
+                <div className="space-y-4">
+                  <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs flex items-start gap-2.5">
+                    <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-bold">บิลนี้มียอดค้างชำระ 0.00 บาท (ยังไม่ได้ปิดบิล)</p>
+                      <p className="text-[11px] text-amber-800 mt-0.5">
+                        อาจยังไม่มีรายการหัตถการที่มีค่าใช้จ่ายในคิวนี้ กดปุ่มด้านล่างเพื่อปิดบิลและจบคิวเป็นเสร็จสิ้น
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveInvoice(null)}
+                      className="px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="button"
+                      disabled={payLoading}
+                      onClick={async () => {
+                        setPayLoading(true);
+                        setPayError(null);
+                        try {
+                          const res = await fetch(`/api/invoices/${activeInvoice.id}/pay`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ closeZeroBalance: true }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) throw new Error(data.error);
+                          setActiveInvoice(null);
+                          fetchBillingData();
+                        } catch (err: any) {
+                          setPayError(err.message || 'ไม่สามารถปิดบิลได้');
+                        } finally {
+                          setPayLoading(false);
+                        }
+                      }}
+                      className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm"
+                    >
+                      {payLoading ? 'กำลังบันทึก...' : 'ยืนยันปิดบิล 0 บาท (เสร็จสิ้นคิว)'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
               {/* Available Deposit Alert */}
               {activeInvoice.patient.depositBalance > 0 && (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs flex items-center justify-between text-amber-900">
@@ -767,6 +852,8 @@ function BillingContent() {
                   {payLoading ? 'กำลังบันทึก...' : 'ยืนยันรับชำระ & ออกใบเสร็จ'}
                 </button>
               </div>
+                </>
+              )}
             </form>
           </div>
         </div>

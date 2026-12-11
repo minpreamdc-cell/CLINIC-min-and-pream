@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "min-and-pream-cloud-backup",
+  "account_id": "72d27c06a79233d7ef596e6c303ae2f8",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-11",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "min-and-pream-clinic-db",
+      "database_id": "e5731a59-9a64-4bf5-949b-9467f1102d76"
+    }
+  ]
+}

@@ -15,9 +15,10 @@ import {
   CheckCircle,
   Sparkles,
 } from 'lucide-react';
+import MasterDataTab from '@/components/MasterDataTab';
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<'clinic' | 'users' | 'line' | 'import' | 'backup'>('clinic');
+  const [activeTab, setActiveTab] = useState<'clinic' | 'users' | 'line' | 'import' | 'backup' | 'master'>('clinic');
   const [setting, setSetting] = useState<any>({
     clinicNameTh: 'คลินิกทันตกรรมหมอมิน หมอพรีม',
     clinicNameEn: 'Min & Preem Dental Clinic',
@@ -33,6 +34,8 @@ export default function SettingsPage() {
     defaultDfBaseNet: true,
     aiAnalyticsEnabled: true,
     lineOaEnabled: false,
+    lineOaChannelToken: '',
+    lineOaChannelSecret: '',
   });
 
   const [users, setUsers] = useState<any[]>([]);
@@ -230,6 +233,7 @@ export default function SettingsPage() {
             { key: 'line', label: '3. เชื่อมต่อ LINE Official Account' },
             { key: 'import', label: '4. นำเข้าคนไข้เดิม (CSV)' },
             { key: 'backup', label: '5. สำรองข้อมูล (Backup/Restore)' },
+            { key: 'master', label: '6. ข้อมูลพื้นฐาน & เครือข่าย LAN' },
           ].map((t) => (
             <button
               key={t.key}
@@ -422,12 +426,89 @@ export default function SettingsPage() {
           <div>
             <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-emerald-600" />
-              <span>การเชื่อมต่อ LINE Official Account (โหมดจำลองและทดสอบการส่ง)</span>
+              <span>การเชื่อมต่อ LINE Official Account (Messaging API)</span>
             </h3>
             <p className="text-xs text-slate-500">
-              ระบบส่งข้อความเตือนนัดหมาย, ยืนยันนัด และรับข้อความขอเลื่อนนัดจากคนไข้
+              กรอกคีย์จาก LINE Developers Console เพื่อเตรียมเชื่อมต่อระบบส่งข้อความเตือนนัดหมายจริง
             </p>
           </div>
+
+          {/* LINE OA Real Credentials Form */}
+          <form
+            onSubmit={handleSaveSettings}
+            className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-slate-800 text-xs">
+                ตั้งค่าคีย์เชื่อมต่อ LINE Messaging API (ใส่ไว้ล่วงหน้าได้)
+              </span>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(setting.lineOaEnabled)}
+                  onChange={(e) => setSetting({ ...setting, lineOaEnabled: e.target.checked })}
+                  className="rounded text-emerald-600"
+                />
+                <span className="font-bold text-emerald-800">เปิดใช้งานส่ง LINE จริง</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  LINE Official Account ID
+                </label>
+                <input
+                  type="text"
+                  placeholder="เช่น @minpreemclinic"
+                  value={setting.lineId || ''}
+                  onChange={(e) => setSetting({ ...setting, lineId: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Channel Secret
+                </label>
+                <input
+                  type="password"
+                  placeholder="วาง Channel Secret จาก LINE Developers"
+                  value={setting.lineOaChannelSecret || ''}
+                  onChange={(e) =>
+                    setSetting({ ...setting, lineOaChannelSecret: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Channel Access Token (Long-lived)
+                </label>
+                <input
+                  type="password"
+                  placeholder="วาง Channel Access Token จาก LINE Developers"
+                  value={setting.lineOaChannelToken || ''}
+                  onChange={(e) =>
+                    setSetting({ ...setting, lineOaChannelToken: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-slate-200/80">
+              <span className="text-[11px] text-slate-500">
+                * ต้องสลับบทบาทเป็น <strong>ผู้ดูแลระบบ (ADMIN)</strong> เพื่อบันทึกการตั้งค่านี้
+              </span>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-sm"
+              >
+                {saving ? 'กำลังบันทึก...' : 'บันทึกคีย์ LINE OA'}
+              </button>
+            </div>
+          </form>
 
           <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-3">
             <span className="font-bold text-emerald-950 text-xs block">
@@ -710,6 +791,8 @@ export default function SettingsPage() {
           </div>
         </div>
       )}
+      {/* TAB 6: MASTER DATA & MULTI-DEVICE LAN */}
+      {activeTab === 'master' && <MasterDataTab />}
     </div>
   );
 }

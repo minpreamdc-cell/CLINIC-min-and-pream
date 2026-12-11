@@ -143,3 +143,73 @@ export async function POST(
     return NextResponse.json({ error: error.message || 'Failed to add treatment item' }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const user = await getCurrentUser();
+    const { searchParams } = new URL(req.url);
+    let itemId = searchParams.get('itemId');
+
+    if (!itemId) {
+      try {
+        const body = await req.json();
+        itemId = body?.itemId;
+      } catch {}
+    }
+
+    if (!itemId) {
+      return NextResponse.json({ error: 'กรุณาระบุรายการหัตถการที่ต้องการลบ' }, { status: 400 });
+    }
+
+    const item = await prisma.treatmentItem.findUnique({
+      where: { id: itemId },
+    });
+
+    if (!item || item.visitId !== params.id) {
+      return NextResponse.json({ error: 'ไม่พบรายการหัตถการในคิวนี้' }, { status: 404 });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (item.stockDeducted) {
+        const stockLinks = await tx.procedureStockLink.findMany({
+          where: { procedureCode: item.procedureCode },
+        });
+
+        for (const link of stockLinks) {
+          const restoreQty = link.requiredQty * item.qty;
+          const updatedItem = await tx.inventoryItem.update({
+            where: { id: link.inventoryItemId },
+            data: {
+              currentStock: { increment: restoreQty },
+            },
+          });
+
+          await tx.inventoryMovement.create({
+            data: {
+              itemId: link.inventoryItemId,
+              movementType: 'ADJUST_IN',
+              qty: restoreQty,
+              balanceAfter: updatedItem.currentStock,
+              referenceType: 'VISIT',
+              referenceId: params.id,
+              reason: `คืนสต็อกอัตโนมัติจากการลบหัตถการ ${item.procedureName} (ซี่ ${item.toothNumber || '-'})`,
+              performedBy: user?.fullName || 'ระบบอัตโนมัติ',
+            },
+          });
+        }
+      }
+
+      await tx.treatmentItem.delete({
+        where: { id: item.id },
+      });
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    console.error('Delete treatment item error:', error);
+    return NextResponse.json({ error: error.message || 'ไม่สามารถลบรายการหัตถการได้' }, { status: 500 });
+  }
+}

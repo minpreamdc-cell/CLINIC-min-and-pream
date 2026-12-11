@@ -18,6 +18,7 @@ import {
   Sparkles,
   Zap,
   CheckCircle2,
+  X,
 } from 'lucide-react';
 import { formatThaiDate, formatThaiDateTime, formatCurrency } from '@/lib/utils';
 import FdiToothChart from '@/components/FdiToothChart';
@@ -172,13 +173,15 @@ export default function ClinicalExamEmrPage() {
     'รับประทานครั้งละ 1 เม็ด หลังอาหาร เช้า-กลางวัน-เย็น (ทานติดต่อกันจนหมด)'
   );
   const [prescLoading, setPrescLoading] = useState(false);
+  const [prescError, setPrescError] = useState<string | null>(null);
+  const [prescWarning, setPrescWarning] = useState<string | null>(null);
   const [printableLabel, setPrintableLabel] = useState<any | null>(null);
   const [printAllLabelsModal, setPrintAllLabelsModal] = useState(false);
 
   const [savingEmr, setSavingEmr] = useState(false);
 
-  const fetchEmrData = async () => {
-    setLoading(true);
+  const fetchEmrData = async (showLoader: boolean = false) => {
+    if (showLoader === true) setLoading(true);
     try {
       const emrRes = await fetch(`/api/visits/${visitId}/emr`);
 
@@ -208,7 +211,7 @@ export default function ClinicalExamEmrPage() {
   };
 
   useEffect(() => {
-    if (visitId) fetchEmrData();
+    if (visitId) fetchEmrData(true);
   }, [visitId]);
 
   const applyQuickTemplate = (tpl: (typeof QUICK_EMR_TEMPLATES)[0]) => {
@@ -253,6 +256,23 @@ export default function ClinicalExamEmrPage() {
       console.error(err.message || 'Failed to save EMR');
     } finally {
       setSavingEmr(false);
+    }
+  };
+
+  const handleDeleteProcedure = async (itemId: string) => {
+    setProcLoading(true);
+    try {
+      const res = await fetch(
+        `/api/visits/${visitId}/treatment-items?itemId=${encodeURIComponent(itemId)}`,
+        { method: 'DELETE' }
+      );
+      if (res.ok) {
+        fetchEmrData();
+      }
+    } catch (err) {
+      console.error('Delete procedure error:', err);
+    } finally {
+      setProcLoading(false);
     }
   };
 
@@ -312,15 +332,41 @@ export default function ClinicalExamEmrPage() {
   // 1-Click Prescription Set Add
   const handleApplyDrugSet = async (items: { drugName: string; quantity: number; dosageInstructions: string }[]) => {
     setPrescLoading(true);
+    setPrescError(null);
+    setPrescWarning(null);
     try {
       for (const item of items) {
-        await fetch(`/api/visits/${visitId}/prescription`, {
+        const res = await fetch(`/api/visits/${visitId}/prescription`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(item),
         });
+        const data = await res.json();
+        if (!res.ok) {
+          setPrescError(data.error || 'ไม่สามารถสั่งยาบางรายการได้');
+          break;
+        }
+        if (data.lowStockWarning) {
+          setPrescWarning(data.lowStockWarning);
+        }
       }
       fetchEmrData();
+    } finally {
+      setPrescLoading(false);
+    }
+  };
+
+  const handleDeletePrescription = async (itemId: string) => {
+    setPrescLoading(true);
+    setPrescError(null);
+    try {
+      const res = await fetch(
+        `/api/visits/${visitId}/prescription?itemId=${encodeURIComponent(itemId)}`,
+        { method: 'DELETE' }
+      );
+      if (res.ok) {
+        fetchEmrData();
+      }
     } finally {
       setPrescLoading(false);
     }
@@ -329,6 +375,8 @@ export default function ClinicalExamEmrPage() {
   const handleAddPrescription = async (e: React.FormEvent) => {
     e.preventDefault();
     setPrescLoading(true);
+    setPrescError(null);
+    setPrescWarning(null);
     try {
       const res = await fetch(`/api/visits/${visitId}/prescription`, {
         method: 'POST',
@@ -341,10 +389,11 @@ export default function ClinicalExamEmrPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+      if (data.lowStockWarning) setPrescWarning(data.lowStockWarning);
 
       fetchEmrData();
     } catch (err: any) {
-      console.error(err.message || 'Failed to add prescription');
+      setPrescError(err.message || 'Failed to add prescription');
     } finally {
       setPrescLoading(false);
     }
@@ -847,9 +896,20 @@ export default function ClinicalExamEmrPage() {
                           ค่ามือหมอ (DF {item.dfRate}%): {formatCurrency(item.dfFinal)}
                         </span>
                       </div>
-                      <span className="font-mono font-bold text-slate-900">
-                        {formatCurrency(item.netAmount)}
-                      </span>
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-mono font-bold text-slate-900">
+                          {formatCurrency(item.netAmount)}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={procLoading}
+                          onClick={() => handleDeleteProcedure(item.id)}
+                          title="ลบรายการนี้"
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition-colors"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -877,6 +937,19 @@ export default function ClinicalExamEmrPage() {
                 </button>
               )}
             </div>
+
+            {prescError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{prescError}</span>
+              </div>
+            )}
+            {prescWarning && (
+              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{prescWarning}</span>
+              </div>
+            )}
 
             {/* 1-Click Drug Set Buttons */}
             <div className="space-y-2">
@@ -961,14 +1034,25 @@ export default function ClinicalExamEmrPage() {
                         <span className="text-emerald-700 font-bold">({pi.quantity} {pi.unit})</span>
                         <p className="text-[11px] text-slate-500">{pi.dosageInstructions}</p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setPrintableLabel(pi)}
-                        className="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] shrink-0 flex items-center gap-1"
-                      >
-                        <Printer className="w-3 h-3" />
-                        <span>ฉลาก</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPrintableLabel(pi)}
+                          className="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] flex items-center gap-1"
+                        >
+                          <Printer className="w-3 h-3" />
+                          <span>ฉลาก</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={prescLoading}
+                          onClick={() => handleDeletePrescription(pi.id)}
+                          title="ลบรายการยานี้และคืนสต็อก"
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

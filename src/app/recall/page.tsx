@@ -22,6 +22,8 @@ export default function PatientRecallCrmPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'upcoming' | 'postcare' | 'ortho' | 'sixmonth'>('upcoming');
   const [sentIds, setSentIds] = useState<Record<string, boolean>>({});
+  const [sendingLine, setSendingLine] = useState(false);
+  const [lineSendError, setLineSendError] = useState<string | null>(null);
   const [previewLineModal, setPreviewLineModal] = useState<{
     patientName: string;
     phone: string;
@@ -38,13 +40,34 @@ export default function PatientRecallCrmPage() {
   }, []);
 
   const triggerLineMessage = (key: string, patientName: string, phone: string, message: string) => {
+    setLineSendError(null);
     setPreviewLineModal({ key, patientName, phone, message });
   };
 
-  const confirmSendLine = () => {
+  const confirmSendLine = async () => {
     if (!previewLineModal) return;
-    setSentIds((prev) => ({ ...prev, [previewLineModal.key]: true }));
-    setPreviewLineModal(null);
+    setSendingLine(true);
+    setLineSendError(null);
+    try {
+      const res = await fetch('/api/line/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: previewLineModal.phone,
+          message: previewLineModal.message,
+        }),
+      });
+      const resData = await res.json();
+      if (!res.ok) {
+        throw new Error(resData.error || 'ไม่สามารถส่ง LINE ได้');
+      }
+      setSentIds((prev) => ({ ...prev, [previewLineModal.key]: true }));
+      setPreviewLineModal(null);
+    } catch (err: any) {
+      setLineSendError(err.message || 'เกิดข้อผิดพลาดในการส่ง LINE');
+    } finally {
+      setSendingLine(false);
+    }
   };
 
   return (
@@ -415,6 +438,20 @@ export default function PatientRecallCrmPage() {
               </div>
             </div>
 
+            {lineSendError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold space-y-1">
+                <p>{lineSendError}</p>
+                <div className="flex gap-3 pt-1 text-[11px]">
+                  <Link href="/settings" className="underline text-sky-700 font-bold">
+                    ตั้งค่าคีย์ LINE OA
+                  </Link>
+                  <Link href="/line-register" className="underline text-emerald-700 font-bold">
+                    หน้าผูก LINE คนไข้
+                  </Link>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-700">
                 ข้อความที่จะส่ง (สามารถปรับแก้ข้อความก่อนส่งได้)
@@ -439,11 +476,12 @@ export default function PatientRecallCrmPage() {
               </button>
               <button
                 type="button"
+                disabled={sendingLine}
                 onClick={confirmSendLine}
-                className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md flex items-center gap-1.5"
+                className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-xl shadow-md flex items-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>ยืนยันส่งข้อความทันที</span>
+                <span>{sendingLine ? 'กำลังส่ง...' : 'ยืนยันส่งข้อความทันที'}</span>
               </button>
             </div>
           </div>

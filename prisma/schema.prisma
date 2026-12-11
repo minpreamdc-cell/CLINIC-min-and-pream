@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {
@@ -35,6 +36,7 @@ model User {
   id           String   @id @default(cuid())
   username     String   @unique
   passwordHash String
+  pinCode      String?  // PIN 4-6 หลักสำหรับสลับผู้ใช้งานเร็วหน้าเคาน์เตอร์
   fullName     String
   role         String   // ADMIN, COUNTER, DENTIST, ASSISTANT, FINANCE
   email        String?
@@ -163,6 +165,7 @@ model Patient {
   idCardNumber           String?
   phone                  String
   secondaryPhone         String?
+  lineUserId             String?   // LINE Messaging API User ID (U...)
   email                  String?
   address                String?
   emergencyContactName   String?
@@ -323,8 +326,13 @@ model PrescriptionItem {
   patientId          String
   patient            Patient  @relation(fields: [patientId], references: [id])
   drugName           String   // ชื่อยา เช่น Amoxicillin 500mg, Paracetamol 500mg, Ibuprofen 400mg
+  inventoryItemId    String?  // เชื่อมกับรายการในคลังยา
   quantity           Int      @default(1)
   unit               String   @default("เม็ด")
+  unitPrice          Float    @default(0)
+  totalPrice         Float    @default(0)
+  stockDeducted      Boolean  @default(false)
+  treatmentItemId    String?  // เชื่อมกับรายการคิดเงินในบิล
   dosageInstructions String   // รับประทานครั้งละ 1 เม็ด หลังอาหาร เช้า-กลางวัน-เย็น
   notes              String?
   printedLabelAt     DateTime?

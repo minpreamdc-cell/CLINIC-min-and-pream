@@ -50,6 +50,7 @@ export async function PATCH(
 
     const existing = await prisma.appointment.findUnique({
       where: { id: params.id },
+      include: { visit: true },
     });
 
     if (!existing) {
@@ -110,6 +111,17 @@ export async function PATCH(
         },
         include: { patient: true, doctor: true, room: true, type: true },
       });
+
+      if (existing.visit) {
+        await prisma.visit.update({
+          where: { id: existing.visit.id },
+          data: {
+            doctorId: targetDoctorId,
+            roomId: targetRoomId,
+            visitDate: targetDate,
+          },
+        });
+      }
 
       return NextResponse.json({ success: true, appointment: updated });
     }

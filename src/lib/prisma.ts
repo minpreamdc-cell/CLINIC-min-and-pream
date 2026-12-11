@@ -1,4 +1,6 @@
 import { PrismaClient } from '@prisma/client';
+import { PrismaD1 } from '@prisma/adapter-d1';
+import { env as cfEnv } from 'cloudflare:workers';
 
 const CLOUDFLARE_D1_GATEWAY_URL =
   process.env.CLOUDFLARE_BACKUP_WORKER_URL ||
@@ -48,44 +50,35 @@ const MODEL_TO_TABLE: Record<string, string> = {
   AuditLog: 'AuditLog',
 };
 
-// Synchronize any created/updated record directly into Cloudflare D1 in real-time
-async function syncRowToCloudflareD1(tableName: string, record: any) {
-  if (!record || typeof record !== 'object' || !record.id) return;
+async function syncRowToCloudflareD1(tableName: string, row: any) {
   try {
-    // Keep only scalar columns (exclude nested relation objects/arrays)
-    const keys = Object.keys(record).filter((k) => {
-      const v = record[k];
-      if (v === null || v === undefined) return true;
-      if (v instanceof Date) return true;
-      return typeof v !== 'object';
-    });
-
+    if (!row || typeof row !== 'object') return;
+    const keys = Object.keys(row).filter(
+      (k) => row[k] !== undefined && typeof row[k] !== 'object' || row[k] instanceof Date || row[k] === null
+    );
     if (keys.length === 0) return;
 
-    const cols = keys.map((k) => `"${k}"`).join(', ');
+    const columns = keys.map((k) => `"${k}"`).join(', ');
     const placeholders = keys.map(() => '?').join(', ');
-    const params = keys.map((k) => {
-      const v = record[k];
-      if (v === null || v === undefined) return null;
-      if (typeof v === 'boolean') return v ? 1 : 0;
-      if (v instanceof Date) return v.toISOString();
-      return v;
+    const values = keys.map((k) => {
+      const val = row[k];
+      if (val instanceof Date) return val.toISOString();
+      if (typeof val === 'boolean') return val ? 1 : 0;
+      return val;
     });
 
-    const sql = `INSERT OR REPLACE INTO "${tableName}" (${cols}) VALUES (${placeholders})`;
+    const sql = `INSERT OR REPLACE INTO "${tableName}" (${columns}) VALUES (${placeholders})`;
     await fetch(`${CLOUDFLARE_D1_GATEWAY_URL}/d1/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sql, params }),
+      body: JSON.stringify({ sql, params: values }),
     });
-  } catch (err) {
-    // Non-blocking background sync to Cloudflare D1
-    console.warn('Cloudflare D1 real-time sync warning:', err);
+  } catch {
+    // Non-blocking background cloud sync
   }
 }
 
 async function deleteRowFromCloudflareD1(tableName: string, id: string) {
-  if (!id) return;
   try {
     await fetch(`${CLOUDFLARE_D1_GATEWAY_URL}/d1/query`, {
       method: 'POST',
@@ -98,10 +91,14 @@ async function deleteRowFromCloudflareD1(tableName: string, id: string) {
   } catch {}
 }
 
-function createPrismaClient() {
+function createNodePrismaClient() {
   const client = new PrismaClient({
     log: ['error', 'warn'],
   });
+
+  // Enable SQLite WAL mode & busy timeout for safe concurrent multi-device (LAN) access
+  client.$executeRawUnsafe('PRAGMA journal_mode = WAL;').catch(() => {});
+  client.$executeRawUnsafe('PRAGMA busy_timeout = 5000;').catch(() => {});
 
   // Real-time Write-Through Middleware to Cloudflare D1 (min-and-pream-clinic-db)
   client.$use(async (params, next) => {
@@ -114,7 +111,6 @@ function createPrismaClient() {
         params.action === 'update' ||
         params.action === 'upsert'
       ) {
-        // Fire-and-forget real-time sync to Cloudflare D1
         syncRowToCloudflareD1(tableName, result);
       } else if (params.action === 'delete' && result?.id) {
         deleteRowFromCloudflareD1(tableName, result.id);
@@ -126,6 +122,32 @@ function createPrismaClient() {
   return client;
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+function getPrismaClient(): PrismaClient {
+  if (cfEnv?.DB) {
+    return new PrismaClient({
+      adapter: new PrismaD1(cfEnv.DB),
+      log: ['error', 'warn'],
+    });
+  }
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+  if (!globalForPrisma.prisma) {
+    globalForPrisma.prisma = createNodePrismaClient();
+  }
+  return globalForPrisma.prisma;
+}
+
+export const prisma = new Proxy({} as PrismaClient, {
+  get(_target, prop) {
+    const client = getPrismaClient() as any;
+    if (prop === '$transaction' && cfEnv?.DB) {
+      return async (arg: any, options?: any) => {
+        if (typeof arg === 'function') {
+          return await arg(client);
+        }
+        return await client.$transaction(arg, options);
+      };
+    }
+    const val = client[prop];
+    return typeof val === 'function' ? val.bind(client) : val;
+  },
+});

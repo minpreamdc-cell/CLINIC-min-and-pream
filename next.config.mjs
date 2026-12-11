@@ -6,6 +6,13 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  webpack: (config) => {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      'cloudflare:workers': false,
+    };
+    return config;
+  },
 };
 
 export default nextConfig;

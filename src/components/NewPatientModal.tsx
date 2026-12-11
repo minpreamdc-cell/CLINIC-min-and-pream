@@ -91,6 +91,32 @@ const RIGHTS_OPTIONS = [
 export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }: Props) {
   const [lang, setLang] = useState<'TH' | 'EN'>('TH');
   const [showMoreInfo, setShowMoreInfo] = useState(true);
+  const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 320;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          setPhotoDataUrl(canvas.toDataURL('image/jpeg', 0.8));
+        } else {
+          setPhotoDataUrl(String(reader.result || ''));
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
 
   const [formData, setFormData] = useState({
     // 1. Personal Info
@@ -278,6 +304,7 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
             : 'ไม่มี',
           marketingSource: formData.marketingSource,
           notes: combinedNotes || null,
+          photoDataUrl: photoDataUrl || null,
           force,
         }),
       });
@@ -447,13 +474,29 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
 
               {/* รูปโปรไฟล์ + ประเภทบัตร & เลขบัตร */}
               <div className="flex items-center gap-3">
-                <div className="relative w-20 h-20 rounded-2xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-400 shrink-0">
-                  <UserCheck className="w-8 h-8 text-slate-300" />
-                  <span className="text-[9px] font-semibold text-slate-400 mt-0.5">รูปถ่ายคนไข้</span>
-                  <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-sky-600 text-white flex items-center justify-center shadow">
+                <label className="relative w-20 h-20 rounded-2xl bg-slate-100 border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 flex flex-col items-center justify-center text-slate-400 shrink-0 cursor-pointer transition-all group">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoChange}
+                    className="hidden"
+                  />
+                  {photoDataUrl ? (
+                    <img
+                      src={photoDataUrl}
+                      alt="รูปถ่ายคนไข้"
+                      className="w-full h-full object-cover rounded-2xl"
+                    />
+                  ) : (
+                    <>
+                      <UserCheck className="w-8 h-8 text-slate-300 group-hover:text-sky-500 transition-colors" />
+                      <span className="text-[9px] font-semibold text-slate-400 mt-0.5">รูปถ่ายคนไข้</span>
+                    </>
+                  )}
+                  <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-sky-600 group-hover:bg-sky-700 text-white flex items-center justify-center shadow">
                     <Camera className="w-3.5 h-3.5" />
                   </span>
-                </div>
+                </label>
                 <div className="flex-1 space-y-2">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">ประเภทบัตร</label>
@@ -1168,36 +1211,6 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
-              </div>
-            </div>
-
-            {/* CARD 3.2: รู้จักคลินิกจากช่องทางไหน */}
-            <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm space-y-2.5">
-              <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
-                <span className="w-7 h-7 rounded-lg bg-pink-50 text-pink-600 flex items-center justify-center shrink-0">
-                  <Megaphone className="w-4 h-4" />
-                </span>
-                <h3 className="text-xs font-extrabold text-slate-800">รู้จักคลินิกจากช่องทางไหน</h3>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {MARKETING_CHANNELS.map((ch) => {
-                  const selected = formData.marketingSource === ch;
-                  return (
-                    <button
-                      key={ch}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, marketingSource: ch })}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${
-                        selected
-                          ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
-                          : 'bg-white text-sky-700 border-sky-300 hover:bg-sky-50'
-                      }`}
-                    >
-                      {ch}
-                    </button>
-                  );
-                })}
               </div>
             </div>
 

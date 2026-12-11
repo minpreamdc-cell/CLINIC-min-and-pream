@@ -18,11 +18,16 @@ import {
   ShieldAlert,
   Volume2,
   Tv,
+  ArrowUp,
+  ArrowDown,
+  CalendarClock,
+  Timer,
 } from 'lucide-react';
 import { formatThaiDate, formatCurrency } from '@/lib/utils';
 import NewAppointmentModal from '@/components/NewAppointmentModal';
 import WalkInModal from '@/components/WalkInModal';
 import NewPatientModal from '@/components/NewPatientModal';
+import RescheduleModal from '@/components/RescheduleModal';
 
 export default function TodayQueueCalendarPage() {
   const [selectedDate, setSelectedDate] = useState<string>(
@@ -51,6 +56,12 @@ export default function TodayQueueCalendarPage() {
   const [isAppModalOpen, setIsAppModalOpen] = useState(false);
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
   const [isPatientModalOpen, setIsPatientModalOpen] = useState(false);
+  const [rescheduleTarget, setRescheduleTarget] = useState<{
+    appointment?: any;
+    visit?: any;
+  } | null>(null);
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   // Selected slot for pre-filling appointment modal
   const [modalPreFill, setModalPreFill] = useState<{
@@ -89,8 +100,60 @@ export default function TodayQueueCalendarPage() {
   useEffect(() => {
     fetchData();
     const interval = setInterval(fetchData, 60000); // 60s live sync
-    return () => clearInterval(interval);
+    const timer = setInterval(() => setNowMs(Date.now()), 30000); // 30s wait-time refresh
+    return () => {
+      clearInterval(interval);
+      clearInterval(timer);
+    };
   }, [selectedDate]);
+
+  const formatDurationMinutes = (mins: number): string => {
+    if (mins < 60) return `${mins} นาที`;
+    const hours = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return rem > 0 ? `${hours} ชม. ${rem} นาที` : `${hours} ชม.`;
+  };
+
+  const getWaitingMinutes = (checkInTime: string | Date): number => {
+    if (!checkInTime) return 0;
+    return Math.max(0, Math.floor((nowMs - new Date(checkInTime).getTime()) / 60000));
+  };
+
+  const getLateMinutes = (app: any, visit?: any): number => {
+    if (!app?.date || !app?.startTime) return 0;
+    const apptMs = new Date(`${app.date}T${app.startTime}:00`).getTime();
+    if (Number.isNaN(apptMs)) return 0;
+
+    if (visit?.checkInTime) {
+      const diff = Math.floor((new Date(visit.checkInTime).getTime() - apptMs) / 60000);
+      return diff >= 1 ? diff : 0;
+    }
+
+    if (app.status === 'BOOKED' || app.status === 'CONFIRMED') {
+      const diff = Math.floor((nowMs - apptMs) / 60000);
+      return diff >= 1 ? diff : 0;
+    }
+
+    return 0;
+  };
+
+  const handleReorderQueue = async (visitId: string, targetVisitId: string) => {
+    setReorderingId(visitId);
+    try {
+      const res = await fetch('/api/queue/reorder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visitId, targetVisitId }),
+      });
+      if (res.ok) {
+        await fetchData();
+      }
+    } catch (err) {
+      console.error('Reorder queue error:', err);
+    } finally {
+      setReorderingId(null);
+    }
+  };
 
   const handleSlotClick = (timeStr: string, columnId: string) => {
     setModalPreFill({
@@ -259,30 +322,78 @@ export default function TodayQueueCalendarPage() {
             </span>
           </div>
           <div className="p-3 divide-y divide-slate-100 flex-1 overflow-y-auto max-h-72">
-            {queueVisits.filter((v) => v.status === 'WAITING_EXAM').length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400 italic">
-                ไม่มีคนไข้รอตรวจ
-              </div>
-            ) : (
-              queueVisits
-                .filter((v) => v.status === 'WAITING_EXAM')
-                .map((v) => (
+            {(() => {
+              const waitingList = queueVisits.filter((v) => v.status === 'WAITING_EXAM');
+              if (waitingList.length === 0) {
+                return (
+                  <div className="py-6 text-center text-xs text-slate-400 italic">
+                    ไม่มีคนไข้รอตรวจ
+                  </div>
+                );
+              }
+              return waitingList.map((v, idx) => {
+                const waitMins = getWaitingMinutes(v.checkInTime);
+                const lateMins = v.appointment ? getLateMinutes(v.appointment, v) : 0;
+                const waitBadgeClass =
+                  waitMins >= 30
+                    ? 'bg-rose-100 text-rose-800 border-rose-200 animate-pulse'
+                    : waitMins >= 15
+                    ? 'bg-orange-100 text-orange-800 border-orange-200'
+                    : 'bg-slate-100 text-slate-700 border-slate-200';
+
+                return (
                   <div key={v.id} className="py-2.5 first:pt-0 last:pb-0 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-xs shrink-0">
                           {v.queueNumber}
                         </span>
-                        <div>
-                          <p className="text-xs font-bold text-slate-800">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-800 truncate">
                             {v.patient.firstNameTh} {v.patient.lastNameTh}
                           </p>
                           <p className="text-[10px] text-slate-400">DN: {v.patient.dn}</p>
                         </div>
                       </div>
-                      <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
-                        {v.room.name.split(' ')[0]}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          disabled={idx === 0 || reorderingId === v.id}
+                          onClick={() => handleReorderQueue(v.id, waitingList[idx - 1].id)}
+                          title="เลื่อนคิวขึ้น"
+                          className="p-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 transition-colors"
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === waitingList.length - 1 || reorderingId === v.id}
+                          onClick={() => handleReorderQueue(v.id, waitingList[idx + 1].id)}
+                          title="เลื่อนคิวลง"
+                          className="p-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 transition-colors"
+                        >
+                          <ArrowDown className="w-3 h-3" />
+                        </button>
+                        <span className="text-[10px] text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                          {v.room.name.split(' ')[0]}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Wait time & Late arrival badges */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold ${waitBadgeClass}`}
+                      >
+                        <Timer className="w-2.5 h-2.5" />
+                        รอแล้ว {formatDurationMinutes(waitMins)}
                       </span>
+                      {lateMins > 0 && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-bold">
+                          <AlertCircle className="w-2.5 h-2.5" />
+                          มาเลท {formatDurationMinutes(lateMins)}
+                        </span>
+                      )}
                     </div>
 
                     {v.patient.drugAllergies && (
@@ -296,7 +407,22 @@ export default function TodayQueueCalendarPage() {
                       <span className="text-[11px] text-slate-500">
                         {v.doctor.nickname || v.doctor.fullName}
                       </span>
-                      <div className="flex gap-1.5">
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRescheduleTarget(
+                              v.appointment
+                                ? { appointment: { ...v.appointment, patient: v.patient } }
+                                : { visit: v }
+                            )
+                          }
+                          title="เลื่อนคิว / ย้ายห้องหรือเวลา"
+                          className="px-2 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-all flex items-center gap-1"
+                        >
+                          <CalendarClock className="w-3 h-3" />
+                          <span>เลื่อน</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleCallQueueVoice(v)}
@@ -319,8 +445,9 @@ export default function TodayQueueCalendarPage() {
                       </div>
                     </div>
                   </div>
-                ))
-            )}
+                );
+              });
+            })()}
           </div>
         </div>
 
@@ -737,6 +864,11 @@ export default function TodayQueueCalendarPage() {
                           const hasAllergy =
                             app.patient?.drugAllergies &&
                             app.patient.drugAllergies !== 'ไม่มีประวัติแพ้ยา';
+                          const lateMins = getLateMinutes(app, visit);
+                          const waitMins =
+                            visit && visitStatus === 'WAITING_EXAM'
+                              ? getWaitingMinutes(visit.checkInTime)
+                              : 0;
 
                           return (
                             <div
@@ -797,14 +929,51 @@ export default function TodayQueueCalendarPage() {
 
                                   {/* Row 2: Status Badge & Direct Action Buttons */}
                                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-black/5">
-                                    <span
-                                      className={`px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${badgeBg}`}
-                                    >
-                                      {visit ? `✓ ${statusText}` : `🕒 ${statusText}`}
-                                    </span>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span
+                                        className={`px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${badgeBg}`}
+                                      >
+                                        {visit ? `✓ ${statusText}` : `🕒 ${statusText}`}
+                                      </span>
+                                      {lateMins > 0 && (
+                                        <span className="px-2 py-0.5 rounded-lg border bg-rose-100 text-rose-800 border-rose-300 text-[10px] font-extrabold inline-flex items-center gap-1">
+                                          <AlertCircle className="w-2.5 h-2.5" />
+                                          {visit
+                                            ? `มาเลท ${formatDurationMinutes(lateMins)}`
+                                            : `เลยเวลานัด ${formatDurationMinutes(lateMins)}`}
+                                        </span>
+                                      )}
+                                      {visit && visitStatus === 'WAITING_EXAM' && (
+                                        <span
+                                          className={`px-2 py-0.5 rounded-lg border text-[10px] font-extrabold inline-flex items-center gap-1 ${
+                                            waitMins >= 30
+                                              ? 'bg-rose-100 text-rose-800 border-rose-300'
+                                              : waitMins >= 15
+                                              ? 'bg-orange-100 text-orange-800 border-orange-300'
+                                              : 'bg-white/90 text-slate-700 border-slate-300'
+                                          }`}
+                                        >
+                                          <Timer className="w-2.5 h-2.5" />
+                                          รอแล้ว {formatDurationMinutes(waitMins)}
+                                        </span>
+                                      )}
+                                    </div>
 
                                     <div className="flex items-center gap-1.5">
-                                      {!visit && app.status === 'BOOKED' && (
+                                      {(!visit || visitStatus === 'WAITING_EXAM') &&
+                                        app.status !== 'CANCELLED' &&
+                                        app.status !== 'NO_SHOW' && (
+                                          <button
+                                            type="button"
+                                            onClick={() => setRescheduleTarget({ appointment: app })}
+                                            className="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-bold flex items-center gap-1 transition-all"
+                                            title="เลื่อนวัน/เวลา/ห้องตรวจ/แพทย์"
+                                          >
+                                            <CalendarClock className="w-3 h-3" />
+                                            <span>เลื่อนคิว</span>
+                                          </button>
+                                        )}
+                                      {!visit && (app.status === 'BOOKED' || app.status === 'CONFIRMED') && (
                                         <button
                                           type="button"
                                           onClick={() => handleCheckIn(app.id)}
@@ -934,6 +1103,16 @@ export default function TodayQueueCalendarPage() {
           fetchData();
         }}
         doctors={doctors}
+      />
+
+      <RescheduleModal
+        isOpen={Boolean(rescheduleTarget)}
+        onClose={() => setRescheduleTarget(null)}
+        onSuccess={fetchData}
+        appointment={rescheduleTarget?.appointment}
+        visit={rescheduleTarget?.visit}
+        doctors={doctors}
+        rooms={rooms}
       />
     </div>
   );

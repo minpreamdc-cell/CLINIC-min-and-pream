@@ -24,6 +24,8 @@ import {
   Tv,
   BellRing,
   ShieldCheck,
+  LogOut,
+  Lock,
 } from 'lucide-react';
 import { SessionUser, UserRole, ROLE_NAMES_TH, MENU_PERMISSIONS } from '@/lib/auth-types';
 import { formatThaiDate } from '@/lib/utils';
@@ -35,10 +37,22 @@ export default function Navbar() {
   const [currentTime, setCurrentTime] = useState<string>('');
   const [isRoleDropdownOpen, setIsRoleDropdownOpen] = useState(false);
   const [loadingRole, setLoadingRole] = useState(false);
+  const [dbUsers, setDbUsers] = useState<any[]>([]);
+  const [pendingSwitchUser, setPendingSwitchUser] = useState<{
+    username: string;
+    label: string;
+  } | null>(null);
+  const [switchPin, setSwitchPin] = useState('');
+  const [switchError, setSwitchError] = useState('');
+
+  const isPublicPage =
+    pathname === '/login' ||
+    pathname === '/line-register' ||
+    pathname === '/tv-queue';
 
   // Auto-collapse sidebar state
   const [isHovered, setIsHovered] = useState(false);
-  const [isPinned, setIsPinned] = useState(false);
+  const [isPinned, setIsPinned] = useState(true);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   const isExpanded = isHovered || isPinned;
@@ -47,16 +61,25 @@ export default function Navbar() {
     // Load persisted pin preference if any
     try {
       const savedPin = localStorage.getItem('sidebar_pinned');
-      if (savedPin === 'true') setIsPinned(true);
+      if (savedPin !== null) setIsPinned(savedPin === 'true');
     } catch {}
 
     // Fetch current user
-    fetch('/api/auth/me')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.user) setCurrentUser(data.user);
-      })
-      .catch(() => {});
+    if (!isPublicPage) {
+      fetch('/api/auth/me?list=1')
+        .then(async (res) => {
+          if (res.status === 401) {
+            router.push('/login');
+            return null;
+          }
+          return res.ok ? res.json() : null;
+        })
+        .then((data) => {
+          if (data?.user) setCurrentUser(data.user);
+          if (data?.users) setDbUsers(data.users);
+        })
+        .catch(() => {});
+    }
 
     // Clock ticker
     const updateTime = () => {
@@ -88,25 +111,41 @@ export default function Navbar() {
     } catch {}
   };
 
-  const switchUser = async (username: string) => {
+  const handleConfirmSwitch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingSwitchUser) return;
     setLoadingRole(true);
+    setSwitchError('');
     try {
       const res = await fetch('/api/auth/switch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username }),
+        body: JSON.stringify({
+          username: pendingSwitchUser.username,
+          pinOrPassword: switchPin,
+        }),
       });
       const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'รหัส PIN หรือรหัสผ่านไม่ถูกต้อง');
+      }
       if (data?.user) {
         setCurrentUser(data.user);
+        setPendingSwitchUser(null);
+        setSwitchPin('');
         setIsRoleDropdownOpen(false);
-        router.refresh();
+        window.location.reload();
       }
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      setSwitchError(e.message || 'ไม่สามารถสลับผู้ใช้งานได้');
     } finally {
       setLoadingRole(false);
     }
+  };
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/login');
   };
 
   const navItems = [
@@ -132,14 +171,32 @@ export default function Navbar() {
     return allowed.includes(currentRole as UserRole);
   });
 
-  const availableUsers = [
-    { username: 'counter', label: 'คุณสมศรี (เคาน์เตอร์)', role: 'COUNTER', color: 'bg-emerald-500' },
-    { username: 'doctormin', label: 'ทพ. มินตรา (หมอมิน)', role: 'DENTIST', color: 'bg-sky-500' },
-    { username: 'doctorpreem', label: 'ทพญ. พรีมญา (หมอพรีม)', role: 'DENTIST', color: 'bg-teal-500' },
-    { username: 'admin', label: 'ผู้จัดการระบบ (เจ้าของ)', role: 'ADMIN', color: 'bg-indigo-600' },
-    { username: 'finance', label: 'คุณบัญชา (การเงิน)', role: 'FINANCE', color: 'bg-amber-500' },
-    { username: 'assistant', label: 'คุณน้ำหวาน (ผู้ช่วย)', role: 'ASSISTANT', color: 'bg-purple-500' },
-  ];
+  const roleColorMap: Record<string, string> = {
+    ADMIN: 'bg-indigo-600',
+    COUNTER: 'bg-emerald-500',
+    DENTIST: 'bg-sky-500',
+    FINANCE: 'bg-amber-500',
+    ASSISTANT: 'bg-purple-500',
+  };
+
+  const availableUsers =
+    dbUsers.length > 0
+      ? dbUsers.map((u) => ({
+          username: u.username,
+          label: u.fullName,
+          role: u.role,
+          color: roleColorMap[u.role] || 'bg-slate-500',
+        }))
+      : [
+          { username: 'counter', label: 'คุณสมศรี (เคาน์เตอร์)', role: 'COUNTER', color: 'bg-emerald-500' },
+          { username: 'doctormin', label: 'ทพ. มินตรา (หมอมิน)', role: 'DENTIST', color: 'bg-sky-500' },
+          { username: 'doctorpreem', label: 'ทพญ. พรีมญา (หมอพรีม)', role: 'DENTIST', color: 'bg-teal-500' },
+          { username: 'admin', label: 'ผู้จัดการระบบ (เจ้าของ)', role: 'ADMIN', color: 'bg-indigo-600' },
+          { username: 'finance', label: 'คุณบัญชา (การเงิน)', role: 'FINANCE', color: 'bg-amber-500' },
+          { username: 'assistant', label: 'คุณน้ำหวาน (ผู้ช่วย)', role: 'ASSISTANT', color: 'bg-purple-500' },
+        ];
+
+  if (isPublicPage) return null;
 
   return (
     <>
@@ -375,7 +432,7 @@ export default function Navbar() {
             <div className="absolute bottom-16 left-3 w-64 bg-white rounded-xl shadow-2xl border border-slate-200 py-2 z-50 animate-in fade-in zoom-in-95">
               <div className="px-3 py-1.5 border-b border-slate-100">
                 <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  สลับบทบาทจำลองเพื่อทดสอบระบบ
+                  สลับผู้ใช้งาน (ยืนยันด้วย PIN / รหัสผ่าน)
                 </p>
               </div>
               <div className="py-1 max-h-64 overflow-y-auto">
@@ -384,8 +441,12 @@ export default function Navbar() {
                   return (
                     <button
                       key={u.username}
-                      disabled={loadingRole}
-                      onClick={() => switchUser(u.username)}
+                      disabled={loadingRole || isActive}
+                      onClick={() => {
+                        setSwitchPin('');
+                        setSwitchError('');
+                        setPendingSwitchUser({ username: u.username, label: u.label });
+                      }}
                       className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-slate-50 transition-colors ${
                         isActive ? 'bg-sky-50/70 text-sky-900 font-semibold' : 'text-slate-700'
                       }`}
@@ -401,10 +462,80 @@ export default function Navbar() {
                   );
                 })}
               </div>
+              <div className="border-t border-slate-100 pt-1 px-2">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full px-3 py-2 text-left text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg flex items-center gap-2 transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>ออกจากระบบ</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
       </aside>
+
+      {/* PIN / Password Verification Modal for Switching User */}
+      {pendingSwitchUser && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleConfirmSwitch}
+            className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs p-5 space-y-4"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <Lock className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="text-sm font-extrabold text-slate-900 truncate">
+                  ยืนยันตัวตนเพื่อสลับผู้ใช้
+                </h4>
+                <p className="text-xs text-slate-500 truncate">{pendingSwitchUser.label}</p>
+              </div>
+            </div>
+
+            {switchError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                {switchError}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                รหัส PIN (4-6 หลัก) หรือ รหัสผ่าน
+              </label>
+              <input
+                type="password"
+                autoFocus
+                required
+                placeholder="กรอก PIN หรือรหัสผ่าน"
+                value={switchPin}
+                onChange={(e) => setSwitchPin(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingSwitchUser(null)}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                disabled={loadingRole}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-700"
+              >
+                {loadingRole ? 'กำลังตรวจ...' : 'ยืนยันสลับผู้ใช้'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </>
   );
 }
