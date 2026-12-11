@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/line-register', '/tv-queue'];
+const PUBLIC_PATHS = ['/login', '/line-register', '/tv-queue', '/book'];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -9,6 +9,7 @@ export function middleware(req: NextRequest) {
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api/auth') ||
     pathname.startsWith('/api/line') ||
+    pathname.startsWith('/api/portal') ||
     pathname.startsWith('/api/queue') ||
     pathname.includes('.')
   ) {

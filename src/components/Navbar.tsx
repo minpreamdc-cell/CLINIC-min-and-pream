@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   LogOut,
   Lock,
+  LayoutDashboard,
 } from 'lucide-react';
 import { SessionUser, UserRole, ROLE_NAMES_TH, MENU_PERMISSIONS } from '@/lib/auth-types';
 import { formatThaiDate } from '@/lib/utils';
@@ -49,7 +50,8 @@ export default function Navbar() {
   const isPublicPage =
     pathname === '/login' ||
     pathname === '/line-register' ||
-    pathname === '/tv-queue';
+    pathname === '/tv-queue' ||
+    pathname === '/book';
 
   // Auto-collapse sidebar state
   const [isHovered, setIsHovered] = useState(false);
@@ -150,6 +152,7 @@ export default function Navbar() {
   };
 
   const navItems = [
+    { key: 'dashboard', label: 'แดชบอร์ด & รายรับจ่าย', href: '/dashboard', icon: LayoutDashboard },
     { key: 'queue', label: 'คิววันนี้', href: '/', icon: Clock },
     { key: 'appointments', label: 'รายการนัดหมาย', href: '/appointments', icon: Calendar },
     { key: 'patients', label: 'คนไข้ & X-Ray', href: '/patients', icon: Users },

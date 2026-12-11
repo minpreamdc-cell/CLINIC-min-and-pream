@@ -50,6 +50,33 @@ function BillingContent() {
   const [expTitle, setExpTitle] = useState('');
   const [expAmount, setExpAmount] = useState('');
   const [expCategory, setExpCategory] = useState('ขนส่ง/งานแลป');
+  const [claims, setClaims] = useState<any[]>([]);
+
+  const handleSubmitClaim = async (inv: any) => {
+    const rightsType =
+      inv.patient?.rights && inv.patient.rights !== 'จ่ายเอง'
+        ? inv.patient.rights
+        : 'สปสช. (บัตรทอง)';
+    const res = await fetch('/api/claims', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        invoiceId: inv.id,
+        rightsType,
+        claimAmount: inv.balanceDue,
+      }),
+    });
+    if (res.ok) fetchBillingData();
+  };
+
+  const handleReconcileClaim = async (claimId: string, status: string, receivedAmount: number) => {
+    const res = await fetch('/api/claims', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: claimId, status, receivedAmount }),
+    });
+    if (res.ok) fetchBillingData();
+  };
 
   const handleQuickAddExpense = (title: string, category: string, amount: number) => {
     const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
@@ -67,16 +94,19 @@ function BillingContent() {
   const fetchBillingData = async () => {
     setLoading(true);
     try {
-      const [invRes, queueRes] = await Promise.all([
+      const [invRes, queueRes, claimRes] = await Promise.all([
         fetch('/api/invoices'),
         fetch('/api/queue?status=WAITING_PAYMENT'),
+        fetch('/api/claims'),
       ]);
 
       const invData = await invRes.json();
       const queueData = await queueRes.json();
+      const claimData = await claimRes.json();
 
       setInvoices(invData.invoices || []);
       setWaitingVisits(queueData.visits || []);
+      setClaims(claimData.claims || []);
 
       // If visitId query param passed, check if invoice exists or create it
       if (preSelectedVisitId) {
@@ -391,17 +421,29 @@ function BillingContent() {
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                       {inv.status !== 'PAID' && (
-                        <button
-                          type="button"
-                          onClick={() => openPaymentModal(inv)}
-                          className={`px-3 py-1 text-white font-semibold rounded-lg shadow-sm text-[11px] ${
-                            inv.balanceDue > 0
-                              ? 'bg-emerald-600 hover:bg-emerald-700'
-                              : 'bg-sky-600 hover:bg-sky-700'
-                          }`}
-                        >
-                          {inv.balanceDue > 0 ? 'รับชำระเงิน' : 'ปิดบิล 0 บาท'}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openPaymentModal(inv)}
+                            className={`px-3 py-1 text-white font-semibold rounded-lg shadow-sm text-[11px] ${
+                              inv.balanceDue > 0
+                                ? 'bg-emerald-600 hover:bg-emerald-700'
+                                : 'bg-sky-600 hover:bg-sky-700'
+                            }`}
+                          >
+                            {inv.balanceDue > 0 ? 'รับชำระเงิน' : 'ปิดบิล 0 บาท'}
+                          </button>
+                          {inv.balanceDue > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleSubmitClaim(inv)}
+                              className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold rounded-lg text-[11px]"
+                              title="ส่งเบิกสิทธิ์ สปสช. / ประกันสังคม"
+                            >
+                              ส่งเคลม สปสช.
+                            </button>
+                          )}
+                        </>
                       )}
                       {inv.receipts && inv.receipts.length > 0 && (
                         <Link
@@ -498,6 +540,72 @@ function BillingContent() {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* NHSO / Social Security Claims Panel */}
+      <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 className="text-sm font-bold text-slate-800">
+              🏥 ระบบเชื่อมต่อ & ติดตามเบิกสิทธิ์ สปสช. / ประกันสังคม / ประกันคู่สัญญา ({claims.length} รายการ)
+            </h3>
+            <p className="text-xs text-slate-500">
+              ติดตามสถานะส่งเคลม, กระทบยอดเงินโอนชดเชยจาก สปสช./ประกันสังคม และส่วนต่าง
+            </p>
+          </div>
+        </div>
+        {claims.length === 0 ? (
+          <p className="text-xs text-slate-400 italic py-3">
+            ยังไม่มีรายการส่งเคลมสิทธิ์ (กดปุ่ม &quot;ส่งเคลม สปสช.&quot; ที่ตารางบิลด้านบนเพื่อส่งเบิก)
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100 text-xs">
+            {claims.map((c) => (
+              <div key={c.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-mono font-bold text-indigo-700">{c.invoice?.invoiceNo}</span>
+                  <span className="ml-2 font-bold text-slate-800">
+                    {c.invoice?.patient?.firstNameTh} {c.invoice?.patient?.lastNameTh}
+                  </span>
+                  <span className="ml-2 px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-bold">
+                    {c.rightsType}
+                  </span>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    ยอดส่งเคลม: {formatCurrency(c.claimAmount)} • รับชดเชยแล้ว: {formatCurrency(c.receivedAmount)} • ส่วนต่าง: {formatCurrency(c.differenceAmount)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      c.status === 'APPROVED'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : c.status === 'REJECTED'
+                        ? 'bg-rose-100 text-rose-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {c.status === 'APPROVED'
+                      ? 'อนุมัติครบ'
+                      : c.status === 'PARTIAL'
+                      ? 'รับบางส่วน'
+                      : c.status === 'REJECTED'
+                      ? 'ถูกปฏิเสธ'
+                      : 'รอผลเบิก'}
+                  </span>
+                  {c.status === 'SUBMITTED' && (
+                    <button
+                      type="button"
+                      onClick={() => handleReconcileClaim(c.id, 'APPROVED', c.claimAmount)}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
+                    >
+                      ✓ ยืนยันรับเงินชดเชยครบ
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Multi-Channel Payment Modal */}

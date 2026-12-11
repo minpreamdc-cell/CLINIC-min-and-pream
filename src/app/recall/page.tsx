@@ -24,6 +24,9 @@ export default function PatientRecallCrmPage() {
   const [sentIds, setSentIds] = useState<Record<string, boolean>>({});
   const [sendingLine, setSendingLine] = useState(false);
   const [lineSendError, setLineSendError] = useState<string | null>(null);
+  const [promotions, setPromotions] = useState<any[]>([]);
+  const [rules, setRules] = useState<any[]>([]);
+  const [newPromo, setNewPromo] = useState({ title: '', description: '', badgeText: 'โปรโมชั่น', validUntil: '' });
   const [previewLineModal, setPreviewLineModal] = useState<{
     patientName: string;
     phone: string;
@@ -33,12 +36,23 @@ export default function PatientRecallCrmPage() {
     flexMeta?: any;
   } | null>(null);
 
+  const loadPromosAndRules = () => {
+    fetch('/api/promotions')
+      .then((res) => res.json())
+      .then((d) => {
+        setPromotions(d.promotions || []);
+        setRules(d.rules || []);
+      })
+      .catch(console.error);
+  };
+
   useEffect(() => {
     fetch('/api/recall')
       .then((res) => res.json())
       .then((d) => setData(d))
       .catch(console.error)
       .finally(() => setLoading(false));
+    loadPromosAndRules();
   }, []);
 
   const triggerLineMessage = (
@@ -457,6 +471,155 @@ export default function PatientRecallCrmPage() {
             )}
           </>
         )}
+      </div>
+
+      {/* Promotions & Notification Rules Management */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
+        {/* Promotions */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-800">📢 ประกาศโปรโมชั่น & ข่าวสารคลินิก</h3>
+              <p className="text-[11px] text-slate-500">แสดงบนหน้าจองนัดออนไลน์ของคนไข้ (/book)</p>
+            </div>
+            <Link href="/book" target="_blank" className="text-sky-600 font-bold hover:underline">
+              เปิดหน้าคนไข้ (/book) ↗
+            </Link>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newPromo.title || !newPromo.description) return;
+              const res = await fetch('/api/promotions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'CREATE_PROMO', ...newPromo }),
+              });
+              if (res.ok) {
+                setNewPromo({ title: '', description: '', badgeText: 'โปรโมชั่น', validUntil: '' });
+                loadPromosAndRules();
+              }
+            }}
+            className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200"
+          >
+            <input
+              type="text"
+              required
+              placeholder="หัวข้อโปรโมชั่น เช่น ขูดหินปูนลด 20%"
+              value={newPromo.title}
+              onChange={(e) => setNewPromo({ ...newPromo, title: e.target.value })}
+              className="col-span-2 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+            />
+            <input
+              type="text"
+              required
+              placeholder="รายละเอียดโปรโมชั่น..."
+              value={newPromo.description}
+              onChange={(e) => setNewPromo({ ...newPromo, description: e.target.value })}
+              className="col-span-2 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+            />
+            <input
+              type="text"
+              placeholder="ป้าย เช่น ลด 20%"
+              value={newPromo.badgeText}
+              onChange={(e) => setNewPromo({ ...newPromo, badgeText: e.target.value })}
+              className="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
+            />
+            <button type="submit" className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg">
+              + ประกาศโปรโมชั่น
+            </button>
+          </form>
+
+          <div className="divide-y divide-slate-100">
+            {promotions.map((p) => (
+              <div key={p.id} className="py-2 flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold text-slate-800">{p.title}</p>
+                  <p className="text-[11px] text-slate-500">{p.description}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await fetch('/api/promotions', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'TOGGLE_PROMO', id: p.id, isActive: !p.isActive }),
+                    });
+                    loadPromosAndRules();
+                  }}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-bold shrink-0 ${
+                    p.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {p.isActive ? 'กำลังแสดง' : 'ซ่อนไว้'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Notification Rules */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+          <div className="border-b border-slate-100 pb-2">
+            <h3 className="text-sm font-bold text-slate-800">⚙️ เงื่อนไขการแจ้งเตือนอัตโนมัติ</h3>
+            <p className="text-[11px] text-slate-500">กำหนดจำนวนวันล่วงหน้าและช่องทางส่ง (LINE / Email)</p>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {rules.map((r) => (
+              <div key={r.id} className="py-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-800">{r.nameTh}</span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      defaultValue={r.daysOffset}
+                      onBlur={async (e) => {
+                        await fetch('/api/promotions', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'UPDATE_RULE',
+                            id: r.id,
+                            daysOffset: Number(e.target.value),
+                            channel: r.channel,
+                            templateMessage: r.templateMessage,
+                            isActive: r.isActive,
+                          }),
+                        });
+                      }}
+                      className="w-14 px-1.5 py-0.5 border border-slate-300 rounded text-center font-mono"
+                    />
+                    <span className="text-[11px] text-slate-500">วัน</span>
+                    <select
+                      defaultValue={r.channel}
+                      onChange={async (e) => {
+                        await fetch('/api/promotions', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'UPDATE_RULE',
+                            id: r.id,
+                            daysOffset: r.daysOffset,
+                            channel: e.target.value,
+                            templateMessage: r.templateMessage,
+                            isActive: r.isActive,
+                          }),
+                        });
+                        loadPromosAndRules();
+                      }}
+                      className="px-2 py-0.5 border border-slate-300 rounded bg-white text-[11px]"
+                    >
+                      <option value="LINE">LINE</option>
+                      <option value="EMAIL">Email</option>
+                      <option value="ALL">LINE + Email</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* LINE OA Message Preview & Send Confirmation Modal */}

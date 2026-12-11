@@ -21,6 +21,7 @@ export const ROLE_NAMES_TH: Record<UserRole, string> = {
 };
 
 export const MENU_PERMISSIONS: Record<string, UserRole[]> = {
+  dashboard: ['ADMIN', 'FINANCE'],
   queue: ['ADMIN', 'COUNTER', 'DENTIST', 'ASSISTANT', 'FINANCE'],
   'tv-queue': ['ADMIN', 'COUNTER', 'DENTIST', 'ASSISTANT', 'FINANCE'],
   appointments: ['ADMIN', 'COUNTER', 'DENTIST', 'ASSISTANT'],

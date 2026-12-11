@@ -724,3 +724,42 @@ model AuditLog {
   ipAddress  String?
   createdAt  DateTime @default(now())
 }
+
+// -------------------------------------------------------------------------
+// 6. Clinic Ledger (รายรับ-รายจ่าย), Promotions & Notification Rules
+// -------------------------------------------------------------------------
+
+model ClinicLedger {
+  id            String   @id @default(cuid())
+  date          String   // "YYYY-MM-DD"
+  type          String   // INCOME (รายรับ), EXPENSE (รายจ่าย)
+  category      String   // ค่าเช่า, ค่าน้ำไฟ, ค่าแลป, ค่าวัสดุ/ยา, เงินเดือน, รายรับอื่นๆ
+  title         String
+  amount        Float
+  paymentMethod String   @default("CASH") // CASH, TRANSFER, CREDIT_CARD
+  referenceNo   String?
+  notes         String?
+  recordedBy    String?
+  createdAt     DateTime @default(now())
+}
+
+model ClinicPromotion {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  badgeText   String?  // เช่น "ลด 20%", "โปรโมชั่นเดือนนี้"
+  validUntil  String?  // "YYYY-MM-DD"
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model NotificationRule {
+  id              String   @id @default(cuid())
+  ruleKey         String   @unique // APPT_REMINDER_24H, POST_OP_CARE, SIX_MONTH_RECALL, ORTHO_MONTHLY
+  nameTh          String
+  daysOffset      Int      @default(1) // ล่วงหน้ากี่วัน หรือหลังทำกี่วัน
+  channel         String   @default("LINE") // LINE, EMAIL, ALL
+  templateMessage String
+  isActive        Boolean  @default(true)
+  updatedAt       DateTime @updatedAt
+}
