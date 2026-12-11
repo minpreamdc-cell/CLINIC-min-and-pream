@@ -2,7 +2,18 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-async function replyLine(replyToken: string, text: string, accessToken: string) {
+function timeToMinutes(timeStr: string): number {
+  const [h, m] = timeStr.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function minutesToTime(total: number): string {
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+async function replyLineMessages(replyToken: string, messages: any[], accessToken: string) {
   await fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'POST',
     headers: {
@@ -11,9 +22,93 @@ async function replyLine(replyToken: string, text: string, accessToken: string) 
     },
     body: JSON.stringify({
       replyToken,
-      messages: [{ type: 'text', text }],
+      messages,
     }),
   });
+}
+
+async function replyLine(replyToken: string, text: string, accessToken: string) {
+  await replyLineMessages(replyToken, [{ type: 'text', text }], accessToken);
+}
+
+function buildReschedulePickerFlex(patientName: string, appointmentId: string, noteText?: string) {
+  const nowBkk = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const minDt = `${nowBkk.toISOString().slice(0, 10)}T09:00`;
+
+  return {
+    type: 'flex',
+    altText: 'กรุณาเลือกวันและเวลาที่สะดวกใหม่จากปฏิทิน',
+    contents: {
+      type: 'bubble',
+      header: {
+        type: 'box',
+        layout: 'vertical',
+        backgroundColor: '#d97706',
+        paddingAll: '14px',
+        contents: [
+          {
+            type: 'text',
+            text: '📅 ขอเลื่อนนัดหมาย',
+            color: '#ffffff',
+            size: 'md',
+            weight: 'bold',
+          },
+        ],
+      },
+      body: {
+        type: 'box',
+        layout: 'vertical',
+        spacing: 'sm',
+        paddingAll: '16px',
+        contents: [
+          {
+            type: 'text',
+            text: `เรียน คุณ${patientName}`,
+            weight: 'bold',
+            size: 'sm',
+            color: '#0f172a',
+          },
+          {
+            type: 'text',
+            text:
+              noteText ||
+              'กรุณากดปุ่มด้านล่างเพื่อเลือกวันและเวลาจากปฏิทิน หรือพิมพ์แจ้งในแชทนี้ได้เลยค่ะ',
+            size: 'xs',
+            color: '#334155',
+            wrap: true,
+          },
+          {
+            type: 'text',
+            text: 'ตัวอย่างถ้าพิมพ์เอง: "15/12/2026 14:00"',
+            size: 'xxs',
+            color: '#64748b',
+            wrap: true,
+            margin: 'sm',
+          },
+        ],
+      },
+      footer: {
+        type: 'box',
+        layout: 'vertical',
+        paddingAll: '12px',
+        contents: [
+          {
+            type: 'button',
+            style: 'primary',
+            color: '#0284c7',
+            height: 'sm',
+            action: {
+              type: 'datetimepicker',
+              label: '📅 เลือกวัน-เวลาใหม่ (ปฏิทิน)',
+              data: `action=pick_reschedule_dt&appointmentId=${appointmentId}`,
+              mode: 'datetime',
+              min: minDt,
+            },
+          },
+        ],
+      },
+    },
+  };
 }
 
 async function handleAppointmentAction(
@@ -21,7 +116,8 @@ async function handleAppointmentAction(
   appointmentId: string | null,
   userId: string,
   replyToken: string,
-  token: string
+  token: string,
+  pickedDatetime?: string
 ) {
   const patient = await prisma.patient.findFirst({
     where: { lineUserId: userId },
@@ -86,7 +182,7 @@ async function handleAppointmentAction(
       await prisma.appointment.update({
         where: { id: appt.id },
         data: {
-          notes: `${prevNotes}[คนไข้ขอเลื่อนนัดผ่าน LINE เมื่อ ${new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}]`,
+          notes: `${prevNotes}[คนไข้ขอเลื่อนนัดผ่าน LINE]`,
           updatedBy: 'คนไข้ขอเลื่อนนัดผ่าน LINE',
         },
       });
@@ -99,11 +195,87 @@ async function handleAppointmentAction(
           details: `คนไข้กดขอเลื่อนนัดผ่าน LINE (${appt.date} ${appt.startTime} น.)`,
         },
       });
+      if (replyToken && token) {
+        await replyLineMessages(
+          replyToken,
+          [buildReschedulePickerFlex(patient.firstNameTh, appt.id)],
+          token
+        );
+      }
+    } else if (replyToken && token) {
+      await replyLine(
+        replyToken,
+        `รับทราบค่ะ คุณ${patient.firstNameTh} สามารถพิมพ์วันและเวลาที่สะดวกใหม่ส่งมาในแชทนี้ได้เลยนะคะ (เช่น "15/12/2026 14:00") 🦷`,
+        token
+      );
     }
+    return;
+  }
+
+  if (action === 'pick_reschedule_dt' && pickedDatetime && appt) {
+    const [newDate, rawTime] = pickedDatetime.split('T');
+    const newTime = (rawTime || '10:00').slice(0, 5);
+    const startMin = timeToMinutes(newTime);
+    const endMin = startMin + (appt.durationMinutes || 30);
+    const newEnd = minutesToTime(endMin);
+
+    const collisions = await prisma.appointment.findMany({
+      where: {
+        id: { not: appt.id },
+        date: newDate,
+        status: { in: ['BOOKED', 'CONFIRMED'] },
+        OR: [{ doctorId: appt.doctorId }, { roomId: appt.roomId }],
+      },
+    });
+
+    const hasConflict = collisions.some((c) => {
+      const cs = timeToMinutes(c.startTime);
+      const ce = timeToMinutes(c.endTime);
+      return startMin < ce && endMin > cs;
+    });
+
+    if (hasConflict) {
+      if (replyToken && token) {
+        await replyLineMessages(
+          replyToken,
+          [
+            buildReschedulePickerFlex(
+              patient.firstNameTh,
+              appt.id,
+              `ขออภัยค่ะ วัน-เวลา ${newDate} เวลา ${newTime} น. มีคิวเต็มแล้ว กรุณากดเลือกเวลาอื่นอีกครั้งนะคะ`
+            ),
+          ],
+          token
+        );
+      }
+      return;
+    }
+
+    await prisma.appointment.update({
+      where: { id: appt.id },
+      data: {
+        date: newDate,
+        startTime: newTime,
+        endTime: newEnd,
+        status: 'CONFIRMED',
+        updatedBy: 'คนไข้เลื่อนนัดเองผ่าน LINE',
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        userName: `${patient.firstNameTh} ${patient.lastNameTh} (LINE)`,
+        action: 'LINE_RESCHEDULE_CONFIRMED',
+        entityType: 'Appointment',
+        entityId: appt.id,
+        details: `คนไข้เลื่อนนัดผ่านปฏิทิน LINE เป็น ${newDate} เวลา ${newTime} น.`,
+      },
+    });
+
     if (replyToken && token) {
       await replyLine(
         replyToken,
-        `รับทราบคำขอเลื่อนนัดค่ะ 📅\nคุณ${patient.firstNameTh} สามารถพิมพ์ "วันและเวลาที่สะดวกใหม่" ส่งมาในแชทนี้ได้เลยนะคะ เจ้าหน้าที่จะรีบตรวจสอบคิวและยืนยันกลับให้ค่ะ 🦷`,
+        `เลื่อนนัดหมายสำเร็จแล้วค่ะ ✅\nคุณ${patient.firstNameTh} ${patient.lastNameTh}\nวัน-เวลาใหม่: ${newDate} เวลา ${newTime} - ${newEnd} น.\nแล้วพบกันที่คลินิกนะคะ 🦷✨`,
         token
       );
     }
@@ -144,13 +316,25 @@ export async function POST(req: NextRequest) {
         const params = new URLSearchParams(ev.postback?.data || '');
         const action = params.get('action');
         const appointmentId = params.get('appointmentId');
+        const pickedDatetime = ev.postback?.params?.datetime;
 
-        if (action === 'confirm_appt' || action === 'reschedule_appt') {
-          await handleAppointmentAction(action, appointmentId, userId, replyToken, token);
+        if (
+          action === 'confirm_appt' ||
+          action === 'reschedule_appt' ||
+          action === 'pick_reschedule_dt'
+        ) {
+          await handleAppointmentAction(
+            action,
+            appointmentId,
+            userId,
+            replyToken,
+            token,
+            pickedDatetime
+          );
         } else if (action === 'book_recall' && replyToken && token) {
           await replyLine(
             replyToken,
-            'ขอบพระคุณค่ะ 😊 กรุณาพิมพ์วัน-เวลา และบริการที่ต้องการนัดเข้ามาในแชทนี้ได้เลยนะคะ เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันคิวให้ค่ะ 🦷',
+            'ขอบพระคุณค่ะ 😊 กรุณาพิมพ์วัน-เวลา และบริการที่ต้องการนัดเข้ามาในแชทนี้ได้เลยนะคะ (เช่น "15/12/2026 14:00 ขูดหินปูน") เจ้าหน้าที่จะติดต่อกลับเพื่อยืนยันคิวให้ค่ะ 🦷',
             token
           );
         }
@@ -158,7 +342,6 @@ export async function POST(req: NextRequest) {
         const text = String(ev.message.text || '').trim();
         const digits = text.replace(/[^0-9]/g, '');
 
-        // Handle text replies like "มา" / "ยืนยัน" / "เลื่อนนัด"
         if (text === 'มา' || text.includes('ยืนยันมาตามนัด') || text === 'ยืนยัน') {
           await handleAppointmentAction('confirm_appt', null, userId, replyToken, token);
           continue;
