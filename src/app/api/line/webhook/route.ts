@@ -150,6 +150,28 @@ async function handleAppointmentAction(
 
   if (action === 'confirm_appt') {
     if (appt) {
+      if (appt.notes?.includes('[คนไข้ขอเลื่อนนัดผ่าน LINE]')) {
+        if (replyToken && token) {
+          await replyLine(
+            replyToken,
+            `คุณ${patient.firstNameTh} ได้กด "ขอเลื่อนนัด" สำหรับนัดหมายนี้ไปแล้วค่ะ 📅\nกรุณาเลือกวัน-เวลาใหม่จากปฏิทินด้านบน หรือติดต่อเจ้าหน้าที่เคาน์เตอร์คลินิกนะคะ`,
+            token
+          );
+        }
+        return;
+      }
+
+      if (appt.updatedBy === 'คนไข้ยืนยันผ่าน LINE' && appt.status === 'CONFIRMED') {
+        if (replyToken && token) {
+          await replyLine(
+            replyToken,
+            `คุณ${patient.firstNameTh} ได้ยืนยันนัดหมายนี้เรียบร้อยแล้วค่ะ ✅ (${appt.date} เวลา ${appt.startTime} น.)`,
+            token
+          );
+        }
+        return;
+      }
+
       await prisma.appointment.update({
         where: { id: appt.id },
         data: { status: 'CONFIRMED', updatedBy: 'คนไข้ยืนยันผ่าน LINE' },
@@ -178,6 +200,34 @@ async function handleAppointmentAction(
 
   if (action === 'reschedule_appt') {
     if (appt) {
+      if (appt.updatedBy === 'คนไข้ยืนยันผ่าน LINE' && appt.status === 'CONFIRMED') {
+        if (replyToken && token) {
+          await replyLine(
+            replyToken,
+            `คุณ${patient.firstNameTh} ได้กด "ยืนยันมาตามนัด" สำหรับนัดหมายนี้ไปแล้วค่ะ ✅\nหากต้องการเปลี่ยนแปลงเวลา กรุณาติดต่อเจ้าหน้าที่เคาน์เตอร์คลินิกนะคะ`,
+            token
+          );
+        }
+        return;
+      }
+
+      if (appt.notes?.includes('[คนไข้ขอเลื่อนนัดผ่าน LINE]')) {
+        if (replyToken && token) {
+          await replyLineMessages(
+            replyToken,
+            [
+              buildReschedulePickerFlex(
+                patient.firstNameTh,
+                appt.id,
+                'คุณได้กดขอเลื่อนนัดไปแล้ว กรุณากดปุ่มด้านล่างเพื่อเลือกวัน-เวลาใหม่ค่ะ'
+              ),
+            ],
+            token
+          );
+        }
+        return;
+      }
+
       const prevNotes = appt.notes ? `${appt.notes}\n` : '';
       await prisma.appointment.update({
         where: { id: appt.id },
