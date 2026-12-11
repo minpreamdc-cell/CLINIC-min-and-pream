@@ -211,8 +211,8 @@ export default function Navbar() {
             <Menu className="w-5 h-5" />
           </button>
           <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-sky-600 via-teal-500 to-emerald-400 flex items-center justify-center text-white shadow-sm">
-              <Sparkles className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center overflow-hidden p-0.5 shadow-sm">
+              <img src="/logo.png" alt="Min & Preem Dental Clinic" className="w-full h-full object-contain" />
             </div>
             <span className="font-bold text-sm text-slate-800">หมอมิน หมอพรีม</span>
           </Link>
@@ -254,8 +254,8 @@ export default function Navbar() {
         <div>
           <div className="h-16 px-3.5 flex items-center justify-between border-b border-slate-100">
             <Link href="/" className="flex items-center gap-3 min-w-0 group">
-              <div className="w-11 h-11 shrink-0 rounded-xl bg-gradient-to-tr from-sky-600 via-teal-500 to-emerald-400 flex items-center justify-center text-white shadow-md shadow-sky-500/20 group-hover:scale-105 transition-transform">
-                <Sparkles className="w-5 h-5" />
+              <div className="w-11 h-11 shrink-0 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden p-1 shadow-sm group-hover:scale-105 transition-transform">
+                <img src="/logo.png" alt="Min & Preem Dental Clinic" className="w-full h-full object-contain" />
               </div>
               <div
                 className={`overflow-hidden transition-all duration-300 ${

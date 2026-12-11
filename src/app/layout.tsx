@@ -5,6 +5,10 @@ import Navbar from '@/components/Navbar';
 export const metadata: Metadata = {
   title: 'คลินิกทันตกรรมหมอมิน หมอพรีม | Min & Preem Dental Clinic',
   description: 'เว็บแอปพลิเคชันบริหารงานคลินิกทันตกรรมหมอมิน หมอพรีม ครบวงจร',
+  icons: {
+    icon: '/logo.png',
+    apple: '/logo.png',
+  },
 };
 
 export default function RootLayout({

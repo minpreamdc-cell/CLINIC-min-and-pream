@@ -39,8 +39,8 @@ export default function LoginPage() {
     <div className="min-h-[85vh] flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
         <div className="p-6 bg-gradient-to-tr from-sky-600 via-teal-600 to-emerald-500 text-white text-center space-y-2">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-inner">
-            <Sparkles className="w-7 h-7 text-white" />
+          <div className="w-20 h-20 mx-auto rounded-2xl bg-white p-2 flex items-center justify-center shadow-md">
+            <img src="/logo.png" alt="Min & Preem Dental Clinic" className="w-full h-full object-contain" />
           </div>
           <h1 className="text-xl font-extrabold tracking-tight">คลินิกทันตกรรมหมอมิน หมอพรีม</h1>
           <p className="text-xs text-sky-100">เข้าสู่ระบบบริหารจัดการคลินิก (Min & Preem Dental Clinic)</p>
