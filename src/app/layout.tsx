@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: 'คลินิกทันตกรรมหมอมิน หมอพรีม | Min & Preem Dental Clinic',
   description: 'เว็บแอปพลิเคชันบริหารงานคลินิกทันตกรรมหมอมิน หมอพรีม ครบวงจร',
   icons: {
-    icon: '/logo.png',
+    icon: '/favicon.ico?v=3',
     apple: '/logo.png',
   },
 };
@@ -19,8 +19,8 @@ export default function RootLayout({
   return (
     <html lang="th">
       <head>
-        <link rel="icon" type="image/png" href="/logo.png?v=2" />
-        <link rel="shortcut icon" href="/logo.png?v=2" />
+        <link rel="icon" type="image/x-icon" href="/favicon.ico?v=3" />
+        <link rel="shortcut icon" href="/favicon.ico?v=3" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

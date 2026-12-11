@@ -15,6 +15,22 @@ export async function GET(req: NextRequest) {
     const where: any = {};
 
     if (search) {
+      const cleanDigits = search.replace(/[-\s]/g, '');
+      let phoneMatchIds: string[] = [];
+
+      if (cleanDigits.length >= 2 && /^\d+$/.test(cleanDigits)) {
+        const allPhones = await prisma.patient.findMany({
+          select: { id: true, phone: true, secondaryPhone: true },
+        });
+        phoneMatchIds = allPhones
+          .filter(
+            (p) =>
+              p.phone.replace(/[-\s]/g, '').includes(cleanDigits) ||
+              (p.secondaryPhone && p.secondaryPhone.replace(/[-\s]/g, '').includes(cleanDigits))
+          )
+          .map((p) => p.id);
+      }
+
       where.OR = [
         { firstNameTh: { contains: search } },
         { lastNameTh: { contains: search } },
@@ -23,6 +39,7 @@ export async function GET(req: NextRequest) {
         { dn: { contains: search } },
         { phone: { contains: search } },
         { idCardNumber: { contains: search } },
+        ...(phoneMatchIds.length > 0 ? [{ id: { in: phoneMatchIds } }] : []),
       ];
     }
 
