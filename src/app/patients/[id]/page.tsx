@@ -266,6 +266,14 @@ export default function PatientProfilePage() {
                 <span>วันเกิด: {formatThaiDate(patient.birthDate)}</span>
                 <span>•</span>
                 <span>สิทธิ: <strong className="text-slate-700">{patient.rights}</strong></span>
+                <span>•</span>
+                {patient.lineUserId ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono text-[11px] font-semibold">
+                    LINE ID: {patient.lineUserId}
+                  </span>
+                ) : (
+                  <span className="text-slate-400">LINE: ยังไม่ผูกบัญชี</span>
+                )}
               </div>
             </div>
           </div>

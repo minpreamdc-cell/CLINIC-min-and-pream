@@ -44,6 +44,7 @@ export default function Navbar() {
   } | null>(null);
   const [switchPin, setSwitchPin] = useState('');
   const [switchError, setSwitchError] = useState('');
+  const [showTvConfirm, setShowTvConfirm] = useState(false);
 
   const isPublicPage =
     pathname === '/login' ||
@@ -150,7 +151,6 @@ export default function Navbar() {
 
   const navItems = [
     { key: 'queue', label: 'คิววันนี้', href: '/', icon: Clock },
-    { key: 'tv-queue', label: 'จอ TV เรียกคิว', href: '/tv-queue', icon: Tv },
     { key: 'appointments', label: 'รายการนัดหมาย', href: '/appointments', icon: Calendar },
     { key: 'patients', label: 'คนไข้ & X-Ray', href: '/patients', icon: Users },
     { key: 'recall', label: 'ติดตามคนไข้ & LINE', href: '/recall', icon: BellRing },
@@ -382,8 +382,20 @@ export default function Navbar() {
           </nav>
         </div>
 
-        {/* Bottom Section: Role Switcher & Active User Profile */}
-        <div className="p-3 border-t border-slate-100 bg-slate-50/50 relative">
+        {/* Bottom Section: TV Queue (Separated) + Role Switcher & Active User Profile */}
+        <div className="p-3 border-t border-slate-100 bg-slate-50/50 relative space-y-2">
+          {/* Separated TV Queue Button at Bottom */}
+          <button
+            type="button"
+            onClick={() => setShowTvConfirm(true)}
+            title={!isExpanded ? 'จอ TV เรียกคิว' : undefined}
+            className={`w-full flex items-center rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 transition-all text-xs font-bold ${
+              isExpanded || isMobileOpen ? 'px-3 py-2 gap-2.5' : 'p-2.5 justify-center'
+            }`}
+          >
+            <Tv className="w-4 h-4 text-indigo-600 shrink-0" />
+            {(isExpanded || isMobileOpen) && <span>จอ TV เรียกคิว</span>}
+          </button>
           {/* Collapse hint indicator */}
           <div
             className={`mb-2 flex items-center justify-between text-[10px] text-slate-400 px-1 transition-opacity duration-200 ${
@@ -476,6 +488,43 @@ export default function Navbar() {
           )}
         </div>
       </aside>
+
+      {/* TV Queue Confirmation Modal */}
+      {showTvConfirm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs p-5 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                <Tv className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-sm font-extrabold text-slate-900">เปิดหน้าจอ TV เรียกคิว?</h4>
+                <p className="text-xs text-slate-500">ต้องการสลับไปหน้าจอแสดงคิวสำหรับทีวีใช่หรือไม่</p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowTvConfirm(false)}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowTvConfirm(false);
+                  if (!isPinned) setIsHovered(false);
+                  router.push('/tv-queue');
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700"
+              >
+                ตกลง
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* PIN / Password Verification Modal for Switching User */}
       {pendingSwitchUser && (
