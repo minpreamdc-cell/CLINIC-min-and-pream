@@ -345,9 +345,9 @@ export default function DoctorScheduleView({
       </div>
 
       {/* Main 2-Column Doctor Dashboard */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT COLUMN (5 cols): นัดของฉันวันนี้ */}
-        <div className="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-4 items-start">
+        {/* LEFT COLUMN (Compact 340px): นัดของฉันวันนี้ */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <div className="px-4 py-3 bg-[#1e5c45] text-white flex items-center justify-between">
             <h2 className="text-sm font-extrabold">
               นัดของฉันวันนี้ ({myAppointments.length})
@@ -382,14 +382,14 @@ export default function DoctorScheduleView({
                         patientId: app.patientId,
                       })
                     }
-                    className={`px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                    className={`px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                       isSelected
                         ? 'bg-emerald-50/90 border-l-4 border-l-emerald-700'
                         : 'hover:bg-slate-50'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="font-mono text-xs font-bold text-slate-500 shrink-0 w-11">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-[11px] font-bold text-slate-500 shrink-0 w-10">
                         {app.startTime}
                       </span>
                       <div className="min-w-0">
@@ -426,8 +426,8 @@ export default function DoctorScheduleView({
           </div>
         </div>
 
-        {/* RIGHT COLUMN (7 cols): ห้องตรวจ & คิวรอตรวจ */}
-        <div className="lg:col-span-7 space-y-4">
+        {/* RIGHT COLUMN: ห้องตรวจ & คิวรอตรวจ */}
+        <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {displayRooms.map((room) => {
               const roomVisits = queueVisits.filter(

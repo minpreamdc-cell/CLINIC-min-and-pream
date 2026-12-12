@@ -684,29 +684,20 @@ export default function ClinicalExamEmrPage() {
               </div>
             )}
 
-            {/* If signed previously: show clear green saved status; only show edit reason box when doctor clicks Edit */}
+            {/* If signed previously: show clear green saved status */}
             {medicalRecord?.isSigned && !isEditingSigned && (
-              <div className="p-3 bg-emerald-50/80 border border-emerald-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900">
-                <div className="flex items-center gap-2 font-bold">
-                  <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    เวชระเบียนนี้ถูกบันทึกและลงนามเรียบร้อยแล้ว
-                    {medicalRecord?.updatedAt
-                      ? ` (${new Date(medicalRecord.updatedAt).toLocaleTimeString('th-TH', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          hour12: false,
-                        })} น.)`
-                      : ''}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingSigned(true)}
-                  className="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px]"
-                >
-                  แก้ไขเพิ่มเติม
-                </button>
+              <div className="p-3 bg-emerald-50/80 border border-emerald-200 rounded-xl flex items-center gap-2 text-xs text-emerald-900 font-bold">
+                <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  เวชระเบียนนี้ถูกบันทึกและลงนามเรียบร้อยแล้ว
+                  {medicalRecord?.updatedAt
+                    ? ` (${new Date(medicalRecord.updatedAt).toLocaleTimeString('th-TH', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false,
+                      })} น.)`
+                    : ''}
+                </span>
               </div>
             )}
 
@@ -743,10 +734,13 @@ export default function ClinicalExamEmrPage() {
                 <label className="block font-bold text-slate-700 mb-1">1. หัตถการที่ทำในวันนี้ (Treatment Done)</label>
                 <textarea
                   rows={2}
+                  disabled={Boolean(medicalRecord?.isSigned && !isEditingSigned)}
                   value={treatmentDescription}
                   onChange={(e) => setTreatmentDescription(e.target.value)}
                   placeholder="รายละเอียดการรักษา..."
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                  className={`w-full px-3 py-2 border border-slate-300 rounded-xl ${
+                    medicalRecord?.isSigned && !isEditingSigned ? 'bg-slate-50 text-slate-600' : 'bg-white'
+                  }`}
                 />
               </div>
 
@@ -755,41 +749,84 @@ export default function ClinicalExamEmrPage() {
                   <label className="block font-bold text-slate-700 mb-1">2. คำแนะนำหลังรักษา</label>
                   <textarea
                     rows={2}
+                    disabled={Boolean(medicalRecord?.isSigned && !isEditingSigned)}
                     value={advice}
                     onChange={(e) => setAdvice(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-xl"
+                    className={`w-full px-3 py-1.5 border border-slate-300 rounded-xl ${
+                      medicalRecord?.isSigned && !isEditingSigned ? 'bg-slate-50 text-slate-600' : 'bg-white'
+                    }`}
                   />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">3. แผนการนัดครั้งต่อไป</label>
                   <textarea
                     rows={2}
+                    disabled={Boolean(medicalRecord?.isSigned && !isEditingSigned)}
                     value={followUpPlan}
                     onChange={(e) => setFollowUpPlan(e.target.value)}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-xl"
+                    className={`w-full px-3 py-1.5 border border-slate-300 rounded-xl ${
+                      medicalRecord?.isSigned && !isEditingSigned ? 'bg-slate-50 text-slate-600' : 'bg-white'
+                    }`}
                   />
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => handleSaveEmr(false)}
-                disabled={savingEmr}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl"
-              >
-                พักบันทึกชั่วคราว
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSaveEmr(true)}
-                disabled={savingEmr}
-                className="px-5 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm flex items-center gap-1.5"
-              >
-                <FileCheck className="w-4 h-4" />
-                <span>บันทึกและลงนามเวชระเบียน</span>
-              </button>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              {medicalRecord?.isSigned ? (
+                !isEditingSigned ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingSigned(true)}
+                    className="px-4 py-2 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-xl shadow-xs transition-colors"
+                  >
+                    ✏️ แก้ไขเวชระเบียน
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEditingSigned(false);
+                        setEditReason('');
+                        fetchEmrData();
+                      }}
+                      className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveEmr(true)}
+                      disabled={savingEmr}
+                      className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm flex items-center gap-1.5"
+                    >
+                      <FileCheck className="w-4 h-4" />
+                      <span>ยืนยันบันทึกการแก้ไข</span>
+                    </button>
+                  </>
+                )
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveEmr(false)}
+                    disabled={savingEmr}
+                    className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl"
+                  >
+                    พักบันทึกชั่วคราว
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveEmr(true)}
+                    disabled={savingEmr}
+                    className="px-5 py-2 text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 rounded-xl shadow-sm flex items-center gap-1.5"
+                  >
+                    <FileCheck className="w-4 h-4" />
+                    <span>บันทึกและลงนามเวชระเบียน</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
