@@ -35,6 +35,28 @@ function getLocalDateStr(): string {
   return bangkok.toISOString().split('T')[0];
 }
 
+function renderLineBadge(lineUserId?: string | null) {
+  if (lineUserId) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#06C755] text-white text-[10px] font-bold shadow-sm"
+        title="เชื่อมต่อ LINE OA แล้ว"
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-white" />
+        LINE
+      </span>
+    );
+  }
+  return (
+    <span
+      className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-400 text-[10px] font-medium"
+      title="คนไข้ยังไม่เชื่อมต่อ LINE OA"
+    >
+      ยังไม่เชื่อม LINE
+    </span>
+  );
+}
+
 let latestFetchSeq = 0;
 
 export default function TodayQueueCalendarPage() {
@@ -502,7 +524,10 @@ export default function TodayQueueCalendarPage() {
                           <p className="text-xs font-bold text-slate-800 truncate">
                             {v.patient.firstNameTh} {v.patient.lastNameTh}
                           </p>
-                          <p className="text-[10px] text-slate-400">DN: {v.patient.dn}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <p className="text-[10px] text-slate-400">DN: {v.patient.dn}</p>
+                            {renderLineBadge(v.patient?.lineUserId)}
+                          </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -1048,6 +1073,7 @@ export default function TodayQueueCalendarPage() {
                                         <span className="px-1.5 py-0.5 rounded-md bg-white/90 border border-slate-200 text-slate-700 font-mono text-[10px] font-bold">
                                           {app.patient.dn}
                                         </span>
+                                        {renderLineBadge(app.patient?.lineUserId)}
                                         {hasAllergy && (
                                           <span
                                             className="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold flex items-center gap-0.5 shadow-sm"
