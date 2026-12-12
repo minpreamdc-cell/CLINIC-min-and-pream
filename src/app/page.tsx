@@ -584,6 +584,13 @@ export default function TodayQueueCalendarPage() {
                       </div>
                     )}
 
+                    {v.appointment?.notes && v.appointment.notes.trim() && (
+                      <div className="text-[10px] text-amber-900 bg-amber-50 border border-amber-200/80 px-2 py-1 rounded flex items-start gap-1 font-medium">
+                        <span className="shrink-0">📝</span>
+                        <span className="break-words">{v.appointment.notes}</span>
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-[11px] text-slate-500">
                         {v.doctor.nickname || v.doctor.fullName}
@@ -1110,6 +1117,13 @@ export default function TodayQueueCalendarPage() {
                                       {app.startTime} - {app.endTime}
                                     </span>
                                   </div>
+
+                                  {app.notes && app.notes.trim() && (
+                                    <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/95 border border-amber-200/90 text-[11px] text-amber-950 font-medium flex items-start gap-1.5 leading-snug">
+                                      <span className="shrink-0">📝</span>
+                                      <span className="break-words">{app.notes}</span>
+                                    </div>
+                                  )}
 
                                   {/* Row 2: Status Badge & Direct Action Buttons */}
                                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-black/5">

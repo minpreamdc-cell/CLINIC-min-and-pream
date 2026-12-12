@@ -154,7 +154,7 @@ export default function Navbar() {
   const navItems = [
     { key: 'dashboard', label: 'แดชบอร์ด & รายรับจ่าย', href: '/dashboard', icon: LayoutDashboard },
     { key: 'queue', label: 'คิววันนี้', href: '/', icon: Clock },
-    { key: 'appointments', label: 'รายการนัดหมาย', href: '/appointments', icon: Calendar },
+    { key: 'appointments', label: 'ประวัติรายการนัดหมาย', href: '/appointments', icon: Calendar },
     { key: 'patients', label: 'คนไข้ & X-Ray', href: '/patients', icon: Users },
     { key: 'recall', label: 'ติดตามคนไข้ & LINE', href: '/recall', icon: BellRing },
     { key: 'billing', label: 'การเงิน & ใบเสร็จ', href: '/billing', icon: CreditCard },

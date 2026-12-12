@@ -147,7 +147,7 @@ export default function AppointmentsPage() {
           <div>
             <h1 className="text-lg font-bold text-slate-800 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-sky-600" />
-              <span>รายการนัดหมายคนไข้</span>
+              <span>ประวัติรายการนัดหมาย</span>
             </h1>
             <p className="text-xs text-slate-500">
               ค้นหา กรอง และจัดการสถานะนัดหมาย (ยืนยัน, เลื่อนนัด, ยกเลิก, เช็กอิน)
