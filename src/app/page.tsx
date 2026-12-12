@@ -940,8 +940,12 @@ export default function TodayQueueCalendarPage() {
                 ตรวจเสร็จ / รอชำระเงิน
               </span>
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-                <span className="w-3 h-3 rounded-md bg-orange-400 inline-block"></span>
+                <span className="w-3 h-3 rounded-md bg-purple-600 inline-block"></span>
                 เลื่อนนัดไปวันอื่น
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                <span className="w-3 h-3 rounded-md bg-fuchsia-600 inline-block"></span>
+                ขอเลื่อนนัดผ่าน LINE
               </span>
             </div>
             <span className="text-slate-400 hidden sm:inline">
@@ -1120,14 +1124,22 @@ export default function TodayQueueCalendarPage() {
                           let badgeBg = 'bg-sky-100 text-sky-800 border-sky-200';
                           let statusText = 'นัดล่วงหน้า';
 
+                          const hasLineRescheduleRequest = Boolean(
+                            app.notes?.includes('[คนไข้ขอเลื่อนนัดผ่าน LINE]')
+                          );
+
                           if (app.status === 'RESCHEDULED') {
-                            cardBg = 'bg-orange-50/90 border-orange-400';
-                            badgeBg = 'bg-orange-100 text-orange-900 border-orange-300';
+                            cardBg = 'bg-purple-100/90 border-purple-600';
+                            badgeBg = 'bg-purple-600 text-white border-purple-700';
                             statusText = 'เลื่อนคิวไปวันอื่นแล้ว';
                           } else if (app.status === 'CANCELLED' || app.status === 'NO_SHOW') {
                             cardBg = 'bg-slate-100/90 border-slate-400 opacity-80';
                             badgeBg = 'bg-rose-100 text-rose-700 border-rose-200';
                             statusText = app.status === 'CANCELLED' ? 'ยกเลิกนัด' : 'ไม่มาตามนัด';
+                          } else if (hasLineRescheduleRequest && !visit) {
+                            cardBg = 'bg-fuchsia-100/85 border-fuchsia-600';
+                            badgeBg = 'bg-fuchsia-600 text-white border-fuchsia-700';
+                            statusText = 'คนไข้ขอเลื่อนนัดผ่าน LINE';
                           } else if (visitStatus === 'WAITING_EXAM') {
                             cardBg = 'bg-amber-50/95 border-amber-500';
                             badgeBg = 'bg-amber-100 text-amber-900 border-amber-300';
@@ -1146,6 +1158,10 @@ export default function TodayQueueCalendarPage() {
                               visitStatus === 'COMPLETED'
                                 ? 'ตรวจและชำระเงินเสร็จสิ้น'
                                 : 'ตรวจเสร็จ • รอชำระเงิน';
+                          }
+
+                          if (hasLineRescheduleRequest && app.status !== 'RESCHEDULED' && visit) {
+                            cardBg = 'bg-fuchsia-100/80 border-fuchsia-600';
                           }
 
                           const hasAllergy =
@@ -1218,7 +1234,7 @@ export default function TodayQueueCalendarPage() {
                                   </div>
 
                                   {app.status === 'RESCHEDULED' && app.cancelReason && (
-                                    <div className="px-2.5 py-1.5 rounded-lg bg-orange-100/80 border border-orange-300 text-[11px] text-orange-950 font-bold flex items-start gap-1.5 leading-snug">
+                                    <div className="px-2.5 py-1.5 rounded-lg bg-purple-200/75 border border-purple-400 text-[11px] text-purple-950 font-bold flex items-start gap-1.5 leading-snug">
                                       <span className="shrink-0">📅</span>
                                       <span className="break-words">{app.cancelReason}</span>
                                     </div>

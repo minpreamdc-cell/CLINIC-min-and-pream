@@ -53,6 +53,7 @@ export async function GET() {
         dn: p.dn,
         patientName: `${p.title} ${p.firstNameTh} ${p.lastNameTh}`,
         phone: p.phone,
+        hasLine: Boolean(p.lineUserId),
         lastVisitDate: lastDate,
         lastProcedure: lastVisit?.treatmentItems?.[0]?.procedureName || 'ตรวจสุขภาพช่องปากและขูดหินปูน',
         doctorName: p.attendingDoctor?.nickname || lastVisit?.doctor?.nickname || 'หมอมิน',
@@ -70,6 +71,7 @@ export async function GET() {
         dn: pkg.patient.dn,
         patientName: `${pkg.patient.title} ${pkg.patient.firstNameTh} ${pkg.patient.lastNameTh}`,
         phone: pkg.patient.phone,
+        hasLine: Boolean(pkg.patient.lineUserId),
         packageName: pkg.packageName,
         progress: `ผ่อนแล้ว ${paidCount}/${totalCount} งวด`,
         balanceDue: pkg.balanceDue,
@@ -84,6 +86,7 @@ export async function GET() {
       dn: v.patient.dn,
       patientName: `${v.patient.title} ${v.patient.firstNameTh} ${v.patient.lastNameTh}`,
       phone: v.patient.phone,
+      hasLine: Boolean(v.patient.lineUserId),
       visitDate: v.visitDate,
       doctorName: v.doctor.nickname || v.doctor.fullName,
       procedureSummary:

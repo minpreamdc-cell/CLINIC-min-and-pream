@@ -253,6 +253,16 @@ export default function PatientRecallCrmPage() {
                             <CheckCircle2 className="w-4 h-4" />
                             <span>ส่งแจ้งเตือน LINE แล้ว</span>
                           </span>
+                        ) : !app.patient?.lineUserId ? (
+                          <button
+                            type="button"
+                            disabled
+                            title="คนไข้ยังไม่เชื่อมต่อ LINE OA จึงยังไม่สามารถส่งข้อความได้"
+                            className="px-3.5 py-2 rounded-xl bg-slate-200 text-slate-500 border border-slate-300 font-bold flex items-center gap-1.5 cursor-not-allowed"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>ยังไม่เชื่อม LINE</span>
+                          </button>
                         ) : (
                           <button
                             type="button"
@@ -330,6 +340,16 @@ export default function PatientRecallCrmPage() {
                             <CheckCircle2 className="w-4 h-4" />
                             <span>ติดตามอาการเรียบร้อย</span>
                           </span>
+                        ) : !item.hasLine ? (
+                          <button
+                            type="button"
+                            disabled
+                            title="คนไข้ยังไม่เชื่อมต่อ LINE OA จึงยังไม่สามารถส่งข้อความได้"
+                            className="px-3.5 py-2 rounded-xl bg-slate-200 text-slate-500 border border-slate-300 font-bold flex items-center gap-1.5 cursor-not-allowed"
+                          >
+                            <HeartPulse className="w-3.5 h-3.5" />
+                            <span>ยังไม่เชื่อม LINE</span>
+                          </button>
                         ) : (
                           <button
                             type="button"
@@ -390,22 +410,33 @@ export default function PatientRecallCrmPage() {
 
                       <button
                         type="button"
-                        onClick={() =>
+                        disabled={!o.hasLine && !isSent}
+                        title={!o.hasLine && !isSent ? 'คนไข้ยังไม่เชื่อมต่อ LINE OA จึงยังไม่สามารถส่งข้อความได้' : undefined}
+                        onClick={() => {
+                          if (!o.hasLine) return;
                           triggerLineMessage(
                             key,
                             o.patientName,
                             o.phone,
                             `สวัสดีค่ะคุณ ${o.patientName} 😁 ถึงกำหนดนัดปรับเครื่องมือจัดฟันประจำเดือน (${o.packageName} - ${o.progress}) แล้วนะคะ แผนการักษารอบนี้คือ "${o.nextTarget}" สะดวกจองคิววันและเวลาไหนแจ้งแอดมินได้เลยนะคะ`
-                          )
-                        }
+                          );
+                        }}
                         className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 ${
                           isSent
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : !o.hasLine
+                            ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed'
                             : 'bg-purple-600 hover:bg-purple-700 text-white shadow-sm'
                         }`}
                       >
                         <Smile className="w-3.5 h-3.5" />
-                        <span>{isSent ? '✓ ส่งแจ้งเตือนจัดฟันแล้ว' : 'ส่ง LINE ตามนัดปรับเครื่องมือ'}</span>
+                        <span>
+                          {isSent
+                            ? '✓ ส่งแจ้งเตือนจัดฟันแล้ว'
+                            : !o.hasLine
+                            ? 'ยังไม่เชื่อม LINE'
+                            : 'ส่ง LINE ตามนัดปรับเครื่องมือ'}
+                        </span>
                       </button>
                     </div>
                   );
@@ -447,22 +478,33 @@ export default function PatientRecallCrmPage() {
 
                       <button
                         type="button"
-                        onClick={() =>
+                        disabled={!r.hasLine && !isSent}
+                        title={!r.hasLine && !isSent ? 'คนไข้ยังไม่เชื่อมต่อ LINE OA จึงยังไม่สามารถส่งข้อความได้' : undefined}
+                        onClick={() => {
+                          if (!r.hasLine) return;
                           triggerLineMessage(
                             key,
                             r.patientName,
                             r.phone,
                             `สวัสดีค่ะคุณ ${r.patientName} ✨ คลินิกทันตกรรมหมอมิน หมอพรีม ขอแจ้งเตือนว่าครบกำหนด 6 เดือนสำหรับการตรวจสุขภาพช่องปากและขูดหินปูนแล้วนะคะ (สามารถใช้สิทธิประกันสังคม 900 บาท/ปี โดยไม่ต้องสำรองจ่ายได้ค่ะ) สนใจนัดหมายวันไหนแจ้งได้เลยนะคะ`
-                          )
-                        }
+                          );
+                        }}
                         className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 ${
                           isSent
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : !r.hasLine
+                            ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed'
                             : 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm'
                         }`}
                       >
                         <Send className="w-3.5 h-3.5" />
-                        <span>{isSent ? '✓ ส่งข้อความเชิญแล้ว' : 'ส่ง LINE เชิญขูดหินปูน 6 เดือน'}</span>
+                        <span>
+                          {isSent
+                            ? '✓ ส่งข้อความเชิญแล้ว'
+                            : !r.hasLine
+                            ? 'ยังไม่เชื่อม LINE'
+                            : 'ส่ง LINE เชิญขูดหินปูน 6 เดือน'}
+                        </span>
                       </button>
                     </div>
                   );
