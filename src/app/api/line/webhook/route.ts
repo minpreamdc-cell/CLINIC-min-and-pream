@@ -2,6 +2,11 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
+const clinicMapImage =
+  'https://min-and-pream-clinic.minpream-dental.workers.dev/clinic-map.jpg';
+const clinicGoogleMaps =
+  'https://www.google.com/maps/search/?api=1&query=720%2F6+Baromtailokanart+Rd%2C+Wat+Chan%2C+Phitsanulok+65000&query_place_id=ChIJfzFveJWQMEsR5ttwure29I8';
+
 function timeToMinutes(timeStr: string): number {
   const [h, m] = timeStr.split(':').map(Number);
   return h * 60 + m;
@@ -14,7 +19,7 @@ function minutesToTime(total: number): string {
 }
 
 async function replyLineMessages(replyToken: string, messages: any[], accessToken: string) {
-  await fetch('https://api.line.me/v2/bot/message/reply', {
+  return fetch('https://api.line.me/v2/bot/message/reply', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -391,15 +396,18 @@ export async function POST(req: NextRequest) {
     const rawBody = await req.text();
     const setting = await prisma.clinicSetting.findUnique({ where: { id: 'default' } });
 
-    if (setting?.lineOaChannelSecret) {
-      const signature = req.headers.get('x-line-signature') || '';
-      const expected = crypto
-        .createHmac('sha256', setting.lineOaChannelSecret)
-        .update(rawBody)
-        .digest('base64');
-      if (signature !== expected) {
-        return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
-      }
+    const secret = setting?.lineOaChannelSecret;
+    if (!secret) {
+      return NextResponse.json({ error: 'LINE webhook not configured' }, { status: 503 });
+    }
+
+    const signature = Buffer.from(req.headers.get('x-line-signature') || '', 'utf8');
+    const expected = Buffer.from(
+      crypto.createHmac('sha256', secret).update(rawBody).digest('base64'),
+      'utf8'
+    );
+    if (signature.length !== expected.length || !crypto.timingSafeEqual(signature, expected)) {
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
 
     const payload = JSON.parse(rawBody);
@@ -444,6 +452,38 @@ export async function POST(req: NextRequest) {
         }
       } else if (ev.type === 'message' && ev.message?.type === 'text' && userId) {
         const text = String(ev.message.text || '').trim();
+
+        if (text === 'ขอพิกัด') {
+          if (!token || !replyToken) {
+            continue;
+          }
+          const reply = await replyLineMessages(
+            replyToken,
+            [
+              {
+                type: 'image',
+                originalContentUrl: clinicMapImage,
+                previewImageUrl: clinicMapImage,
+              },
+              {
+                type: 'text',
+                text: [
+                  '📍 คลินิกทันตกรรมหมอมิน หมอพรีม',
+                  '720/6 ถนนบรมไตรโลกนารถ ต.วัดจันทร์ อ.เมืองพิษณุโลก 65000',
+                  '',
+                  'เปิดพิกัดใน Google Maps',
+                  clinicGoogleMaps,
+                ].join('\n'),
+              },
+            ],
+            token
+          );
+          if (!reply.ok) {
+            console.error('LINE location reply failed with status', reply.status);
+          }
+          continue;
+        }
+
         const digits = text.replace(/[^0-9]/g, '');
 
         if (text === 'มา' || text.includes('ยืนยันมาตามนัด') || text === 'ยืนยัน') {
