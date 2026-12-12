@@ -175,7 +175,8 @@ export default function ReceiptDetailPage() {
                   {setting?.address}
                 </p>
                 <p className="text-xs text-slate-600">
-                  โทร: {setting?.phone} | เลขประจำตัวผู้เสียภาษี: {setting?.taxId}
+                  โทร: {setting?.phone}
+                  {setting?.taxId ? ` | เลขประจำตัวผู้เสียภาษี: ${setting.taxId}` : ''}
                 </p>
               </div>
 

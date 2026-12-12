@@ -409,11 +409,9 @@ export default function Navbar() {
             <span>{isPinned ? '📌 ปักหมุดเมนูไว้' : '✨ พับเก็บอัตโนมัติเมื่อเลื่อนเมาส์ออก'}</span>
           </div>
 
-          <button
-            onClick={() => setIsRoleDropdownOpen(!isRoleDropdownOpen)}
-            title="สลับบทบาทผู้ใช้งาน"
-            className={`w-full flex items-center rounded-xl border border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50 transition-all text-xs text-slate-800 shadow-2xs ${
-              isExpanded || isMobileOpen ? 'px-3 py-2 justify-between' : 'p-2.5 justify-center'
+          <div
+            className={`w-full flex items-center rounded-xl border border-slate-200 bg-white text-xs text-slate-800 shadow-2xs ${
+              isExpanded || isMobileOpen ? 'px-3 py-2 justify-between gap-2' : 'p-2 flex-col gap-1.5 justify-center'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -421,7 +419,7 @@ export default function Navbar() {
                 <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 font-bold flex items-center justify-center text-xs">
                   {currentUser?.fullName ? currentUser.fullName.charAt(0) : 'U'}
                 </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white animate-pulse" />
+                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
               </div>
               {(isExpanded || isMobileOpen) && (
                 <div className="text-left truncate">
@@ -434,62 +432,18 @@ export default function Navbar() {
                 </div>
               )}
             </div>
-            {(isExpanded || isMobileOpen) && (
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${
-                  isRoleDropdownOpen ? 'rotate-180' : ''
-                }`}
-              />
-            )}
-          </button>
-
-          {/* Role Switcher Popup */}
-          {isRoleDropdownOpen && (
-            <div className="absolute bottom-16 left-3 w-64 bg-white rounded-xl shadow-2xl border border-slate-200 py-2 z-50 animate-in fade-in zoom-in-95">
-              <div className="px-3 py-1.5 border-b border-slate-100">
-                <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                  สลับผู้ใช้งาน (ยืนยันด้วย PIN / รหัสผ่าน)
-                </p>
-              </div>
-              <div className="py-1 max-h-64 overflow-y-auto">
-                {availableUsers.map((u) => {
-                  const isActive = currentUser?.username === u.username;
-                  return (
-                    <button
-                      key={u.username}
-                      disabled={loadingRole || isActive}
-                      onClick={() => {
-                        setSwitchPin('');
-                        setSwitchError('');
-                        setPendingSwitchUser({ username: u.username, label: u.label });
-                      }}
-                      className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between hover:bg-slate-50 transition-colors ${
-                        isActive ? 'bg-sky-50/70 text-sky-900 font-semibold' : 'text-slate-700'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${u.color}`}></span>
-                        <span className="truncate">{u.label}</span>
-                      </div>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
-                        {u.role}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="border-t border-slate-100 pt-1 px-2">
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="w-full px-3 py-2 text-left text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg flex items-center gap-2 transition-colors"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>ออกจากระบบ</span>
-                </button>
-              </div>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="ออกจากระบบ (เข้าสู่ระบบด้วยรหัสอื่น)"
+              className={`shrink-0 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors flex items-center gap-1 font-bold ${
+                isExpanded || isMobileOpen ? 'px-2 py-1.5 text-[11px] border border-rose-200 bg-rose-50/50' : 'p-1.5'
+              }`}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {(isExpanded || isMobileOpen) && <span>ออก</span>}
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -530,65 +484,6 @@ export default function Navbar() {
         </div>
       )}
 
-      {/* PIN / Password Verification Modal for Switching User */}
-      {pendingSwitchUser && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <form
-            onSubmit={handleConfirmSwitch}
-            className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xs p-5 space-y-4"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
-                <Lock className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-sm font-extrabold text-slate-900 truncate">
-                  ยืนยันตัวตนเพื่อสลับผู้ใช้
-                </h4>
-                <p className="text-xs text-slate-500 truncate">{pendingSwitchUser.label}</p>
-              </div>
-            </div>
-
-            {switchError && (
-              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
-                {switchError}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                รหัส PIN (4-6 หลัก) หรือ รหัสผ่าน
-              </label>
-              <input
-                type="password"
-                autoFocus
-                required
-                placeholder="กรอก PIN หรือรหัสผ่าน"
-                value={switchPin}
-                onChange={(e) => setSwitchPin(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingSwitchUser(null)}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="submit"
-                disabled={loadingRole}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-700"
-              >
-                {loadingRole ? 'กำลังตรวจ...' : 'ยืนยันสลับผู้ใช้'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </>
   );
 }

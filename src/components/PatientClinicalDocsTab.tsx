@@ -688,7 +688,7 @@ export default function PatientClinicalDocsTab({
                     คลินิกทันตกรรมหมอมิน หมอพรีม (Min & Preem Dental Clinic)
                   </h2>
                   <p className="text-[11px] text-slate-600">
-                    123/45 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพมหานคร 10110 • โทร 02-123-4567
+                    720/6 ถ. บรมไตรโลกนารถ ตำบลวัดจันทร์ เมือง พิษณุโลก 65000 • โทร 064 635 1903
                   </p>
                 </div>
               </div>
