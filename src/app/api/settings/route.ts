@@ -32,12 +32,20 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
+    const { id: _id, updatedAt: _updatedAt, ...rest } = body;
+    if (rest.lineOaChannelToken === '' || rest.lineOaChannelToken === null) {
+      delete rest.lineOaChannelToken;
+    }
+    if (rest.lineOaChannelSecret === '' || rest.lineOaChannelSecret === null) {
+      delete rest.lineOaChannelSecret;
+    }
+
     const updated = await prisma.clinicSetting.upsert({
       where: { id: 'default' },
-      update: body,
+      update: rest,
       create: {
         id: 'default',
-        ...body,
+        ...rest,
       },
     });
 
