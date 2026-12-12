@@ -17,6 +17,8 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const date = searchParams.get('date');
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
     const doctorId = searchParams.get('doctorId');
     const roomId = searchParams.get('roomId');
     const status = searchParams.get('status');
@@ -24,7 +26,9 @@ export async function GET(req: NextRequest) {
 
     const where: any = {};
 
-    if (date) {
+    if (startDate && endDate) {
+      where.date = { gte: startDate, lte: endDate };
+    } else if (date) {
       where.date = date;
     }
 
@@ -76,7 +80,11 @@ export async function GET(req: NextRequest) {
         where: { isActive: true },
         orderBy: { name: 'asc' },
       }),
-      date
+      startDate && endDate
+        ? prisma.blockedSlot.findMany({
+            where: { date: { gte: startDate, lte: endDate } },
+          })
+        : date
         ? prisma.blockedSlot.findMany({
             where: { date },
           })

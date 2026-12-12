@@ -33,6 +33,10 @@ export default function TodayQueueCalendarPage() {
   const [selectedDate, setSelectedDate] = useState<string>(
     new Date().toISOString().split('T')[0]
   );
+  const [rangeMode, setRangeMode] = useState<boolean>(false);
+  const [endDate, setEndDate] = useState<string>(
+    new Date().toISOString().split('T')[0]
+  );
   const [viewMode, setViewMode] = useState<'ROOM' | 'DOCTOR'>('ROOM');
   const [compactSchedule, setCompactSchedule] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
@@ -74,9 +78,14 @@ export default function TodayQueueCalendarPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
+      const effectiveEnd = endDate >= selectedDate ? endDate : selectedDate;
+      const queryStr = rangeMode
+        ? `startDate=${selectedDate}&endDate=${effectiveEnd}`
+        : `date=${selectedDate}`;
+
       const [appRes, queueRes] = await Promise.all([
-        fetch(`/api/appointments?date=${selectedDate}`),
-        fetch(`/api/queue?date=${selectedDate}`),
+        fetch(`/api/appointments?${queryStr}`),
+        fetch(`/api/queue?${queryStr}`),
       ]);
 
       const appData = await appRes.json();
@@ -105,7 +114,7 @@ export default function TodayQueueCalendarPage() {
       clearInterval(interval);
       clearInterval(timer);
     };
-  }, [selectedDate]);
+  }, [selectedDate, endDate, rangeMode]);
 
   const formatDurationMinutes = (mins: number): string => {
     if (mins < 60) return `${mins} นาที`;
@@ -135,6 +144,14 @@ export default function TodayQueueCalendarPage() {
     }
 
     return 0;
+  };
+
+  const getEarlyMinutes = (app: any, visit?: any): number => {
+    if (!app?.date || !app?.startTime || !visit?.checkInTime) return 0;
+    const apptMs = new Date(`${app.date}T${app.startTime}:00`).getTime();
+    if (Number.isNaN(apptMs)) return 0;
+    const diff = Math.floor((apptMs - new Date(visit.checkInTime).getTime()) / 60000);
+    return diff >= 1 ? diff : 0;
   };
 
   const handleReorderQueue = async (visitId: string, targetVisitId: string) => {
@@ -239,25 +256,103 @@ export default function TodayQueueCalendarPage() {
     <div className="space-y-6">
       {/* Top Banner: Date Selector & Quick Action Buttons */}
       <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">เลือกวันที่:</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex bg-slate-100 p-0.5 rounded-xl text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setRangeMode(false)}
+              className={`px-2.5 py-1 rounded-lg transition-all ${
+                !rangeMode ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              รายวัน
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRangeMode(true);
+                if (endDate < selectedDate) setEndDate(selectedDate);
+              }}
+              className={`px-2.5 py-1 rounded-lg transition-all ${
+                rangeMode ? 'bg-white text-sky-900 shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              เลือกช่วงวันที่
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-500">
+              {rangeMode ? 'ตั้งแต่:' : 'เลือกวันที่:'}
+            </span>
             <input
               type="date"
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
+              onChange={(e) => {
+                setSelectedDate(e.target.value);
+                if (endDate < e.target.value) setEndDate(e.target.value);
+              }}
               className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-sky-500 focus:outline-none text-slate-800"
             />
+            {rangeMode && (
+              <>
+                <span className="text-xs font-bold text-slate-500">ถึง:</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  min={selectedDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="px-3 py-1.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-sky-500 focus:outline-none text-slate-800"
+                />
+              </>
+            )}
           </div>
+
           <button
             type="button"
-            onClick={() => setSelectedDate(new Date().toISOString().split('T')[0])}
+            onClick={() => {
+              const today = new Date().toISOString().split('T')[0];
+              setRangeMode(false);
+              setSelectedDate(today);
+              setEndDate(today);
+            }}
             className="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors"
           >
             วันนี้
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              const today = new Date();
+              const next7 = new Date(today.getTime() + 6 * 86400000);
+              setRangeMode(true);
+              setSelectedDate(today.toISOString().split('T')[0]);
+              setEndDate(next7.toISOString().split('T')[0]);
+            }}
+            className="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors"
+          >
+            7 วัน
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const now = new Date();
+              const start = new Date(now.getFullYear(), now.getMonth(), 1);
+              const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+              const fmt = (d: Date) =>
+                `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              setRangeMode(true);
+              setSelectedDate(fmt(start));
+              setEndDate(fmt(end));
+            }}
+            className="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors"
+          >
+            เดือนนี้
+          </button>
           <span className="text-xs font-medium text-sky-800 bg-sky-50 px-2.5 py-1 rounded-lg border border-sky-200">
-            {formatThaiDate(selectedDate, true)}
+            {rangeMode
+              ? `${formatThaiDate(selectedDate)} – ${formatThaiDate(endDate >= selectedDate ? endDate : selectedDate)}`
+              : formatThaiDate(selectedDate, true)}
           </span>
         </div>
 
@@ -334,6 +429,7 @@ export default function TodayQueueCalendarPage() {
               return waitingList.map((v, idx) => {
                 const waitMins = getWaitingMinutes(v.checkInTime);
                 const lateMins = v.appointment ? getLateMinutes(v.appointment, v) : 0;
+                const earlyMins = v.appointment ? getEarlyMinutes(v.appointment, v) : 0;
                 const waitBadgeClass =
                   waitMins >= 30
                     ? 'bg-rose-100 text-rose-800 border-rose-200 animate-pulse'
@@ -392,6 +488,12 @@ export default function TodayQueueCalendarPage() {
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-bold">
                           <AlertCircle className="w-2.5 h-2.5" />
                           มาเลท {formatDurationMinutes(lateMins)}
+                        </span>
+                      )}
+                      {earlyMins > 0 && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
+                          <CheckCircle className="w-2.5 h-2.5" />
+                          มาก่อนเวลา {formatDurationMinutes(earlyMins)}
                         </span>
                       )}
                     </div>
@@ -865,6 +967,7 @@ export default function TodayQueueCalendarPage() {
                             app.patient?.drugAllergies &&
                             app.patient.drugAllergies !== 'ไม่มีประวัติแพ้ยา';
                           const lateMins = getLateMinutes(app, visit);
+                          const earlyMins = getEarlyMinutes(app, visit);
                           const waitMins =
                             visit && visitStatus === 'WAITING_EXAM'
                               ? getWaitingMinutes(visit.checkInTime)
@@ -923,6 +1026,7 @@ export default function TodayQueueCalendarPage() {
                                     </div>
 
                                     <span className="px-2 py-0.5 rounded-lg bg-slate-900/10 text-slate-900 font-mono text-[11px] font-extrabold whitespace-nowrap">
+                                      {rangeMode ? `${app.date.slice(5)} • ` : ''}
                                       {app.startTime} - {app.endTime}
                                     </span>
                                   </div>
@@ -941,6 +1045,12 @@ export default function TodayQueueCalendarPage() {
                                           {visit
                                             ? `มาเลท ${formatDurationMinutes(lateMins)}`
                                             : `เลยเวลานัด ${formatDurationMinutes(lateMins)}`}
+                                        </span>
+                                      )}
+                                      {earlyMins > 0 && (
+                                        <span className="px-2 py-0.5 rounded-lg border bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px] font-extrabold inline-flex items-center gap-1">
+                                          <CheckCircle className="w-2.5 h-2.5" />
+                                          มาก่อนเวลา {formatDurationMinutes(earlyMins)}
                                         </span>
                                       )}
                                       {visit && visitStatus === 'WAITING_EXAM' && (

@@ -7,11 +7,16 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const date = searchParams.get('date') || new Date().toISOString().split('T')[0];
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
     const doctorId = searchParams.get('doctorId');
     const roomId = searchParams.get('roomId');
     const status = searchParams.get('status');
 
-    const where: any = { visitDate: date };
+    const visitDateFilter =
+      startDate && endDate ? { gte: startDate, lte: endDate } : date;
+
+    const where: any = { visitDate: visitDateFilter };
     if (doctorId && doctorId !== 'all') where.doctorId = doctorId;
     if (roomId && roomId !== 'all') where.roomId = roomId;
     if (status && status !== 'all') where.status = status;
@@ -45,7 +50,7 @@ export async function GET(req: NextRequest) {
 
     // Summary counts for today's queue tabs/badges
     const allTodayVisits = await prisma.visit.findMany({
-      where: { visitDate: date },
+      where: { visitDate: visitDateFilter },
       select: { status: true },
     });
 

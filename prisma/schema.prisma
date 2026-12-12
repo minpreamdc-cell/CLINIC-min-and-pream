@@ -196,6 +196,10 @@ model Patient {
   labOrders           LabOrder[]
   documents           PatientDocument[]
   prescriptionItems   PrescriptionItem[]
+
+  @@index([phone])
+  @@index([lineUserId])
+  @@index([firstNameTh, lastNameTh])
 }
 
 model AppointmentType {
@@ -236,6 +240,11 @@ model Appointment {
   updatedAt       DateTime @updatedAt
 
   visit           Visit?   // 1-to-1 relation with check-in visit
+
+  @@index([date, status])
+  @@index([patientId])
+  @@index([doctorId, date])
+  @@index([roomId, date])
 }
 
 model Visit {
@@ -266,6 +275,10 @@ model Visit {
   invoices            Invoice[]
   orthoAdjustmentLogs OrthoAdjustmentLog[]
   labOrders           LabOrder[]
+
+  @@index([visitDate, status])
+  @@index([visitDate, queueNumber])
+  @@index([patientId])
 }
 
 model MedicalRecord {
@@ -374,6 +387,9 @@ model TreatmentItem {
   createdAt         DateTime @default(now())
 
   doctorFeePayments DoctorFeePayment[]
+
+  @@index([visitId])
+  @@index([doctorId, createdAt])
 }
 
 model Invoice {
@@ -400,6 +416,10 @@ model Invoice {
   payments       Payment[]
   receipts       Receipt[]
   insuranceClaim InsuranceClaim?
+
+  @@index([visitId])
+  @@index([patientId])
+  @@index([status])
 }
 
 model Payment {
@@ -442,6 +462,9 @@ model Receipt {
   createdAt            DateTime  @default(now())
 
   doctorFeePayments    DoctorFeePayment[]
+
+  @@index([receiptDate, isVoided])
+  @@index([patientId])
 }
 
 model Deposit {
@@ -723,6 +746,9 @@ model AuditLog {
   details    String?  // JSON or text details
   ipAddress  String?
   createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
 }
 
 // -------------------------------------------------------------------------
@@ -741,6 +767,8 @@ model ClinicLedger {
   notes         String?
   recordedBy    String?
   createdAt     DateTime @default(now())
+
+  @@index([date, type])
 }
 
 model ClinicPromotion {
