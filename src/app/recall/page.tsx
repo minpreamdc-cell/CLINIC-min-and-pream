@@ -16,6 +16,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { formatThaiDate, formatCurrency } from '@/lib/utils';
+import LineStatusBadge from '@/components/LineStatusBadge';
 
 export default function PatientRecallCrmPage() {
   const [data, setData] = useState<any | null>(null);
@@ -230,6 +231,7 @@ export default function PatientRecallCrmPage() {
                             {app.patient.title} {app.patient.firstNameTh} {app.patient.lastNameTh}
                           </Link>
                           <span className="text-slate-400">({app.patient.dn})</span>
+                          <LineStatusBadge connected={app.patient?.lineUserId} />
                           {app.status === 'CONFIRMED' && (
                             <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                               ✓ ยืนยันแล้ว
@@ -323,6 +325,7 @@ export default function PatientRecallCrmPage() {
                           >
                             {item.patientName}
                           </Link>
+                          <LineStatusBadge connected={item.hasLine} />
                           <span className="text-slate-400">({item.dn})</span>
                           <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                             วันที่รักษา: {formatThaiDate(item.visitDate)}
@@ -395,6 +398,7 @@ export default function PatientRecallCrmPage() {
                           >
                             {o.patientName}
                           </Link>
+                          <LineStatusBadge connected={o.hasLine} />
                           <span className="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-bold">
                             {o.packageName}
                           </span>
@@ -466,6 +470,7 @@ export default function PatientRecallCrmPage() {
                             {r.patientName}
                           </Link>
                           <span className="text-slate-400">({r.dn})</span>
+                          <LineStatusBadge connected={r.hasLine} />
                           <span className="px-2 py-0.5 rounded bg-teal-100 text-teal-800 font-semibold">
                             มาล่าสุด: {formatThaiDate(r.lastVisitDate)}
                           </span>

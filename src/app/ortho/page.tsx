@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Smile, Plus, User, Clock, CheckCircle, Search, Calendar, AlertCircle } from 'lucide-react';
 import { formatThaiDate, formatCurrency } from '@/lib/utils';
+import LineStatusBadge from '@/components/LineStatusBadge';
 
 export default function OrthodonticsPage() {
   const [patientPackages, setPatientPackages] = useState<any[]>([]);
@@ -123,6 +124,7 @@ export default function OrthodonticsPage() {
                     >
                       {pp.patient.title} {pp.patient.firstNameTh} {pp.patient.lastNameTh}
                     </Link>
+                    <LineStatusBadge connected={pp.patient?.lineUserId} />
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-200">
                       {pp.packageName}
                     </span>

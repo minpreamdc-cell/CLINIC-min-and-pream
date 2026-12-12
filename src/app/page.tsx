@@ -700,9 +700,12 @@ export default function TodayQueueCalendarPage() {
                           {v.queueNumber}
                         </span>
                         <div>
-                          <p className="text-xs font-bold text-slate-800">
-                            {v.patient.firstNameTh} {v.patient.lastNameTh}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs font-bold text-slate-800">
+                              {v.patient.firstNameTh} {v.patient.lastNameTh}
+                            </p>
+                            {renderLineBadge(v.patient?.lineUserId)}
+                          </div>
                           <p className="text-[10px] text-slate-400">ห้อง: {v.room.name}</p>
                         </div>
                       </div>
@@ -762,9 +765,12 @@ export default function TodayQueueCalendarPage() {
                             {v.queueNumber}
                           </span>
                           <div>
-                            <p className="text-xs font-bold text-slate-800">
-                              {v.patient.firstNameTh} {v.patient.lastNameTh}
-                            </p>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="text-xs font-bold text-slate-800">
+                                {v.patient.firstNameTh} {v.patient.lastNameTh}
+                              </p>
+                              {renderLineBadge(v.patient?.lineUserId)}
+                            </div>
                             <p className="text-[10px] text-slate-400">
                               {invoice ? `บิล: ${invoice.invoiceNo}` : 'รายการรักษาพร้อมคิดเงิน'}
                             </p>
@@ -814,9 +820,12 @@ export default function TodayQueueCalendarPage() {
                 .map((v) => (
                   <div key={v.id} className="py-2 first:pt-0 last:pb-0 flex items-center justify-between text-xs">
                     <div>
-                      <p className="font-semibold text-slate-800">
-                        {v.patient.firstNameTh} {v.patient.lastNameTh}
-                      </p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p className="font-semibold text-slate-800">
+                          {v.patient.firstNameTh} {v.patient.lastNameTh}
+                        </p>
+                        {renderLineBadge(v.patient?.lineUserId)}
+                      </div>
                       <p className="text-[10px] text-slate-400">คิวที่ {v.queueNumber}</p>
                     </div>
                     <Link

@@ -21,6 +21,7 @@ import {
 import { formatThaiDate, formatThaiDateTime, formatCurrency } from '@/lib/utils';
 import FdiToothChart from '@/components/FdiToothChart';
 import PatientClinicalDocsTab from '@/components/PatientClinicalDocsTab';
+import LineStatusBadge from '@/components/LineStatusBadge';
 
 export default function PatientProfilePage() {
   const params = useParams();
@@ -249,6 +250,7 @@ export default function PatientProfilePage() {
                 <span className="px-2.5 py-0.5 rounded-lg bg-sky-100 text-sky-800 text-xs font-mono font-bold">
                   {patient.dn}
                 </span>
+                <LineStatusBadge connected={patient.lineUserId} />
                 <h1 className="text-xl font-bold text-slate-900">
                   {patient.title} {patient.firstNameTh} {patient.lastNameTh}
                 </h1>

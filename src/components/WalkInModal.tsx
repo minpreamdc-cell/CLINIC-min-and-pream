@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import LineStatusBadge from '@/components/LineStatusBadge';
 import {
   X,
   UserPlus,
@@ -152,10 +153,13 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, doctors, rooms
               <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-extrabold text-slate-900">
-                      {selectedPatient.title}
-                      {selectedPatient.firstNameTh} {selectedPatient.lastNameTh} ({selectedPatient.dn})
-                    </p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="text-xs font-extrabold text-slate-900">
+                        {selectedPatient.title}
+                        {selectedPatient.firstNameTh} {selectedPatient.lastNameTh} ({selectedPatient.dn})
+                      </p>
+                      <LineStatusBadge connected={selectedPatient.lineUserId} />
+                    </div>
                     <p className="text-[11px] text-emerald-700 font-mono">เบอร์โทร: {selectedPatient.phone}</p>
                   </div>
                   <button
@@ -231,6 +235,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, doctors, rooms
                               {p.title}
                               {p.firstNameTh} {p.lastNameTh}
                             </span>
+                            <LineStatusBadge connected={p.lineUserId} />
                             {p.drugAllergies && p.drugAllergies !== 'ไม่มีประวัติแพ้ยา' && (
                               <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 text-[9px] font-bold shrink-0">
                                 แพ้ยา

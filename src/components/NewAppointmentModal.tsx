@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import LineStatusBadge from '@/components/LineStatusBadge';
 import {
   X,
   Calendar,
@@ -249,10 +250,13 @@ export default function NewAppointmentModal({
                         {selectedPatient.firstNameTh?.charAt(0) || 'DN'}
                       </div>
                       <div>
-                        <p className="text-xs font-extrabold text-slate-900">
-                          {selectedPatient.title}
-                          {selectedPatient.firstNameTh} {selectedPatient.lastNameTh}
-                        </p>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-xs font-extrabold text-slate-900">
+                            {selectedPatient.title}
+                            {selectedPatient.firstNameTh} {selectedPatient.lastNameTh}
+                          </p>
+                          <LineStatusBadge connected={selectedPatient.lineUserId} />
+                        </div>
                         <p className="text-[11px] font-mono text-sky-700 font-bold">
                           {selectedPatient.dn} • โทร: {selectedPatient.phone}
                         </p>
@@ -332,6 +336,7 @@ export default function NewAppointmentModal({
                                 {p.title}
                                 {p.firstNameTh} {p.lastNameTh}
                               </span>
+                              <LineStatusBadge connected={p.lineUserId} />
                               {p.drugAllergies && p.drugAllergies !== 'ไม่มีประวัติแพ้ยา' && (
                                 <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 text-[9px] font-bold shrink-0">
                                   แพ้ยา

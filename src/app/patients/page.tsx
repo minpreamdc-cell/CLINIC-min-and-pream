@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Users, Search, UserPlus, Phone, ShieldAlert, ChevronRight, Calendar } from 'lucide-react';
 import { formatThaiDate } from '@/lib/utils';
 import NewPatientModal from '@/components/NewPatientModal';
+import LineStatusBadge from '@/components/LineStatusBadge';
 
 export default function PatientsPage() {
   const [patients, setPatients] = useState<any[]>([]);
@@ -151,7 +152,10 @@ export default function PatientsPage() {
                       {p.dn}
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
-                      {p.title} {p.firstNameTh} {p.lastNameTh}
+                      <div className="flex items-center gap-1.5">
+                        <span>{p.title} {p.firstNameTh} {p.lastNameTh}</span>
+                        <LineStatusBadge connected={p.lineUserId} />
+                      </div>
                       {p.firstNameEn && (
                         <div className="text-[10px] text-slate-400 font-normal">
                           {p.firstNameEn} {p.lastNameEn}

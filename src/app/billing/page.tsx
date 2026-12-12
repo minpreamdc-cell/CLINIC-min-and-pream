@@ -18,6 +18,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { formatThaiDate, formatCurrency } from '@/lib/utils';
+import LineStatusBadge from '@/components/LineStatusBadge';
 
 function BillingContent() {
   const searchParams = useSearchParams();
@@ -287,6 +288,7 @@ function BillingContent() {
                     <strong className="text-slate-900 font-bold">
                       {v.patient.firstNameTh} {v.patient.lastNameTh}
                     </strong>
+                    <LineStatusBadge connected={v.patient?.lineUserId} />
                   </div>
                   <span className="text-[10px] text-slate-400 block mt-0.5">
                     {v.patient.dn} | แพทย์: {v.doctor.nickname}
@@ -382,8 +384,11 @@ function BillingContent() {
                       {formatThaiDate(inv.createdAt)}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900">
-                        {inv.patient.firstNameTh} {inv.patient.lastNameTh}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-slate-900">
+                          {inv.patient.firstNameTh} {inv.patient.lastNameTh}
+                        </span>
+                        <LineStatusBadge connected={inv.patient?.lineUserId} />
                       </div>
                       <div className="text-[10px] text-slate-400">{inv.patient.dn}</div>
                     </td>

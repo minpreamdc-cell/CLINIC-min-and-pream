@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { formatThaiDate } from '@/lib/utils';
 import NewAppointmentModal from '@/components/NewAppointmentModal';
+import LineStatusBadge from '@/components/LineStatusBadge';
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<any[]>([]);
@@ -263,8 +264,11 @@ export default function AppointmentsPage() {
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900">
-                        {app.patient.firstNameTh} {app.patient.lastNameTh}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-slate-900">
+                          {app.patient.firstNameTh} {app.patient.lastNameTh}
+                        </span>
+                        <LineStatusBadge connected={app.patient?.lineUserId} />
                       </div>
                       <div className="text-[10px] text-slate-500">
                         {app.patient.dn} | โทร: {app.patient.phone}

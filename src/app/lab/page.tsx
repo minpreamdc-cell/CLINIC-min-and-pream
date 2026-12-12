@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { FlaskConical, PlusCircle, Search, Clock, CheckCircle, RotateCcw, AlertCircle } from 'lucide-react';
 import { formatThaiDate, formatCurrency } from '@/lib/utils';
+import LineStatusBadge from '@/components/LineStatusBadge';
 
 export default function DentalLabPage() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -224,8 +225,11 @@ export default function DentalLabPage() {
                       {o.orderNo}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900">
-                        {o.patient.firstNameTh} {o.patient.lastNameTh}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-slate-900">
+                          {o.patient.firstNameTh} {o.patient.lastNameTh}
+                        </span>
+                        <LineStatusBadge connected={o.patient?.lineUserId} />
                       </div>
                       <div className="text-[10px] text-slate-400">{o.patient.dn}</div>
                     </td>

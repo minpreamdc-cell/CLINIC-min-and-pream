@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import LineStatusBadge from '@/components/LineStatusBadge';
 import { X, CalendarClock, AlertCircle } from 'lucide-react';
 
 interface RescheduleModalProps {
@@ -113,9 +114,12 @@ export default function RescheduleModal({
                 {isAppointment ? 'เลื่อนคิว / เปลี่ยนเวลานัดหมาย' : 'ย้ายห้องตรวจ / เปลี่ยนทันตแพทย์'}
               </h3>
               {patient && (
-                <p className="text-xs text-slate-600">
-                  คุณ{patient.firstNameTh} {patient.lastNameTh} ({patient.dn})
-                </p>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <p className="text-xs text-slate-600">
+                    คุณ{patient.firstNameTh} {patient.lastNameTh} ({patient.dn})
+                  </p>
+                  <LineStatusBadge connected={patient.lineUserId} />
+                </div>
               )}
             </div>
           </div>
