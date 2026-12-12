@@ -34,6 +34,14 @@ interface DoctorScheduleViewProps {
   onSwitchToFullView?: () => void;
 }
 
+function formatShortThaiDayDate(dateStr: string): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  const days = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+  const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear() + 543}`;
+}
+
 function getThaiAge(birthDate?: string | null): string {
   if (!birthDate) return '';
   const bd = new Date(birthDate);
@@ -267,63 +275,109 @@ export default function DoctorScheduleView({
       ? 0
       : 1;
 
+  // Summary stats for Top Bar (matches Screenshot #1: นัด X · ✓ Y · 🚫 Z · ? W · ยกเลิก/เลื่อน K)
+  const statTotal = myAppointments.filter(
+    (a) => a.status !== 'CANCELLED' && a.status !== 'RESCHEDULED'
+  ).length;
+  const statArrived = myAppointments.filter((a) => Boolean(a.visit)).length;
+  const statNoShow = myAppointments.filter((a) => a.status === 'NO_SHOW').length;
+  const statPending = myAppointments.filter(
+    (a) => !a.visit && (a.status === 'BOOKED' || a.status === 'CONFIRMED')
+  ).length;
+  const statCancelOrMoved = myAppointments.filter(
+    (a) => a.status === 'CANCELLED' || a.status === 'RESCHEDULED'
+  ).length;
+
   return (
     <div className="space-y-4">
       {/* Top Bar */}
-      <div className="bg-white px-4 py-3 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 text-slate-800 font-extrabold text-sm">
-            <Stethoscope className="w-4 h-4 text-emerald-700" />
-            <span>ตารางออกตรวจทันตแพทย์</span>
+      <div className="bg-white px-4 py-2.5 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5 text-slate-900 font-extrabold text-sm">
+            <span>หน้าหลัก</span>
+            <span className="text-slate-400">•</span>
+            {doctors.length > 1 ? (
+              <select
+                value={selectedDoctorId}
+                onChange={(e) => setSelectedDoctorId(e.target.value)}
+                className="px-2 py-0.5 rounded-lg border border-transparent hover:border-slate-200 bg-transparent text-sm font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              >
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.nickname || d.fullName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span>{activeDoctor?.nickname || activeDoctor?.fullName || 'ตารางหมอ'}</span>
+            )}
           </div>
-          {doctors.length > 1 && (
-            <select
-              value={selectedDoctorId}
-              onChange={(e) => setSelectedDoctorId(e.target.value)}
-              className="px-2.5 py-1 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs font-bold text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+
+          {/* Combined Thai Date Picker Bar: < เสาร์ 12 ธ.ค. 2569 ▾ > + วันนี้ */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50/70 divide-x divide-slate-200 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => shiftDate(-1)}
+                className="px-2 py-1.5 hover:bg-white text-slate-600 transition-colors"
+                title="วันก่อนหน้า"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <label className="relative px-3 py-1 text-xs font-bold text-slate-800 cursor-pointer hover:bg-white flex items-center gap-1.5 select-none">
+                <span>{formatShortThaiDayDate(selectedDate)}</span>
+                <span className="text-[10px] text-slate-400">▾</span>
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => shiftDate(1)}
+                className="px-2 py-1.5 hover:bg-white text-slate-600 transition-colors"
+                title="วันถัดไป"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSelectedDate(todayStr)}
+              className="px-3 py-1.5 rounded-xl bg-[#1e5c45] hover:bg-emerald-900 text-white text-xs font-bold shadow-xs transition-colors"
             >
-              {doctors.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.fullName} ({d.nickname})
-                </option>
-              ))}
-            </select>
-          )}
+              วันนี้
+            </button>
+
+            {/* Summary Stats */}
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 font-medium pl-1">
+              <span>
+                นัด <strong className="text-slate-900">{statTotal}</strong>
+              </span>
+              <span className="text-slate-300">·</span>
+              <span className="text-emerald-700 font-semibold">
+                ✓ {statArrived}
+              </span>
+              <span className="text-slate-300">·</span>
+              <span className="text-rose-600 font-semibold" title="ไม่มาตามนัด">
+                🚫 {statNoShow}
+              </span>
+              <span className="text-slate-300">·</span>
+              <span className="text-slate-600 font-semibold" title="ยังไม่มา">
+                ? {statPending}
+              </span>
+              <span className="text-slate-300">·</span>
+              <span className="text-slate-500">
+                ยกเลิก/เลื่อน <strong className="text-slate-800">{statCancelOrMoved}</strong>
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => shiftDate(-1)}
-            className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
-            title="วันก่อนหน้า"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="px-2.5 py-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800"
-          />
-          <button
-            type="button"
-            onClick={() => shiftDate(1)}
-            className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
-            title="วันถัดไป"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedDate(todayStr)}
-            className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold"
-          >
-            วันนี้
-          </button>
-          <span className="hidden md:inline px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">
-            {formatThaiDate(selectedDate)}
-          </span>
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onRefresh}
