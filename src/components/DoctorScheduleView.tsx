@@ -153,6 +153,31 @@ export default function DoctorScheduleView({
     return Math.max(0, Math.floor((nowMs - ms) / 60000));
   };
 
+  const getLateMinutes = (app: any, visit?: any): number => {
+    if (!app?.date || !app?.startTime) return 0;
+    const apptMs = new Date(`${app.date}T${app.startTime}:00+07:00`).getTime();
+    if (Number.isNaN(apptMs)) return 0;
+    if (visit?.checkInTime) {
+      const checkInMs = new Date(visit.checkInTime).getTime();
+      const diff = Math.floor((checkInMs - apptMs) / 60000);
+      return diff >= 1 ? diff : 0;
+    }
+    if (app.status === 'BOOKED' || app.status === 'CONFIRMED') {
+      const diff = Math.floor((nowMs - apptMs) / 60000);
+      return diff >= 1 ? diff : 0;
+    }
+    return 0;
+  };
+
+  const getEarlyMinutes = (app: any, visit?: any): number => {
+    if (!app?.date || !app?.startTime || !visit?.checkInTime) return 0;
+    const apptMs = new Date(`${app.date}T${app.startTime}:00+07:00`).getTime();
+    const checkInMs = new Date(visit.checkInTime).getTime();
+    if (Number.isNaN(apptMs) || Number.isNaN(checkInMs)) return 0;
+    const diff = Math.floor((apptMs - checkInMs) / 60000);
+    return diff >= 1 ? diff : 0;
+  };
+
   const handleMoveRoom = async (visitId: string, currentRoomId: string) => {
     const targetRoomId = moveRoomMap[visitId] || currentRoomId;
     if (!targetRoomId || targetRoomId === currentRoomId) return;
@@ -340,6 +365,12 @@ export default function DoctorScheduleView({
             ) : (
               myAppointments.map((app) => {
                 const badge = getApptBadge(app);
+                const lateM = getLateMinutes(app, app.visit);
+                const isDone =
+                  ['IN_EXAM', 'WAITING_PAYMENT', 'COMPLETED'].includes(app.visit?.status) ||
+                  app.status === 'RESCHEDULED' ||
+                  app.status === 'CANCELLED' ||
+                  app.status === 'NO_SHOW';
                 const isSelected = drawerData?.appointment?.id === app.id;
                 return (
                   <div
@@ -377,11 +408,18 @@ export default function DoctorScheduleView({
                       </div>
                     </div>
 
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${badge.cls}`}
-                    >
-                      {badge.text}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!isDone && lateM > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold">
+                          ช้า {lateM} น.
+                        </span>
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${badge.cls}`}
+                      >
+                        {badge.text}
+                      </span>
+                    </div>
                   </div>
                 );
               })
@@ -404,6 +442,10 @@ export default function DoctorScheduleView({
                 (max, v) => Math.max(max, getWaitMins(v.checkInTime)),
                 0
               );
+              const maxDelay = waitingList.reduce(
+                (max, v) => Math.max(max, getWaitMins(v.checkInTime), getLateMinutes(v.appointment, v)),
+                0
+              );
 
               return (
                 <div
@@ -416,9 +458,10 @@ export default function DoctorScheduleView({
                       <h3 className="text-sm font-extrabold">
                         {room.name} · รักษา {inExamList.length} · รอ {waitingList.length}
                       </h3>
-                      {maxWait >= 15 && (
-                        <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold">
-                          ช้ากว่านัด ~{maxWait} น.
+                      {(maxDelay > 0 || maxWait > 0) && (
+                        <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold inline-flex items-center gap-1 shadow-sm">
+                          <Clock className="w-3 h-3" />
+                          <span>ช้ากว่านัด ~{maxDelay || maxWait} น.</span>
                         </span>
                       )}
                     </div>
@@ -508,6 +551,8 @@ export default function DoctorScheduleView({
                       ) : (
                         waitingList.map((v) => {
                           const waitM = getWaitMins(v.checkInTime);
+                          const lateM = v.appointment ? getLateMinutes(v.appointment, v) : 0;
+                          const earlyM = v.appointment ? getEarlyMinutes(v.appointment, v) : 0;
                           return (
                             <div
                               key={v.id}
@@ -542,6 +587,16 @@ export default function DoctorScheduleView({
                                       {v.doctor?.nickname || activeDoctor?.nickname}
                                       {v.appointment?.typeName ? ` • ${v.appointment.typeName}` : ''}
                                     </p>
+                                    {lateM > 0 && (
+                                      <p className="text-[11px] font-bold text-rose-600 mt-0.5">
+                                        มาช้ากว่านัด {lateM} น.
+                                      </p>
+                                    )}
+                                    {earlyM > 0 && (
+                                      <p className="text-[11px] text-slate-600 mt-0.5">
+                                        มาก่อนนัด {earlyM} น.
+                                      </p>
+                                    )}
                                     {v.appointment?.notes && (
                                       <p className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1">
                                         📝 {v.appointment.notes}
@@ -551,11 +606,7 @@ export default function DoctorScheduleView({
                                 </div>
 
                                 <span
-                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
-                                    waitM >= 15
-                                      ? 'bg-rose-600 text-white'
-                                      : 'bg-amber-100 text-amber-800'
-                                  }`}
+                                  className="px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 bg-rose-600 text-white shadow-sm"
                                 >
                                   รอ {waitM} น.
                                 </span>

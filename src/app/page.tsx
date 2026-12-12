@@ -1208,10 +1208,6 @@ export default function TodayQueueCalendarPage() {
                                 : 'ตรวจเสร็จ • รอชำระเงิน';
                           }
 
-                          if (hasLineRescheduleRequest && app.status !== 'RESCHEDULED' && visit) {
-                            cardBg = 'bg-fuchsia-100/80 border-fuchsia-600';
-                          }
-
                           const hasAllergy =
                             app.patient?.drugAllergies &&
                             app.patient.drugAllergies !== 'ไม่มีประวัติแพ้ยา';

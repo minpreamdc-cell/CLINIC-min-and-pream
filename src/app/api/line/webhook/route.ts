@@ -135,7 +135,7 @@ async function handleAppointmentAction(
   }
 
   let appt = appointmentId
-    ? await prisma.appointment.findUnique({ where: { id: appointmentId } })
+    ? await prisma.appointment.findUnique({ where: { id: appointmentId }, include: { visit: true } })
     : null;
 
   if (!appt) {
@@ -143,7 +143,9 @@ async function handleAppointmentAction(
       where: {
         patientId: patient.id,
         status: { in: ['BOOKED', 'CONFIRMED'] },
+        visit: { is: null },
       },
+      include: { visit: true },
       orderBy: { date: 'asc' },
     });
   }
@@ -200,6 +202,19 @@ async function handleAppointmentAction(
 
   if (action === 'reschedule_appt') {
     if (appt) {
+      if (appt.visit || appt.status === 'RESCHEDULED' || appt.status === 'CANCELLED') {
+        if (replyToken && token) {
+          await replyLine(
+            replyToken,
+            appt.visit
+              ? `นัดหมายนี้ได้เช็คอินเข้ารับบริการแล้ว ไม่สามารถขอเลื่อนนัดย้อนหลังได้ค่ะ 🙏`
+              : `นัดหมายนี้ได้ถูกเปลี่ยนเวลา/ยกเลิกไปแล้วค่ะ กรุณาตรวจสอบนัดหมายล่าสุดหรือติดต่อเจ้าหน้าที่เคาน์เตอร์นะคะ`,
+            token
+          );
+        }
+        return;
+      }
+
       if (appt.updatedBy === 'คนไข้ยืนยันผ่าน LINE' && appt.status === 'CONFIRMED') {
         if (replyToken && token) {
           await replyLine(

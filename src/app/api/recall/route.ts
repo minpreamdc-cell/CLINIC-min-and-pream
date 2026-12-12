@@ -30,7 +30,10 @@ export async function GET() {
         take: 30,
       }),
       prisma.appointment.findMany({
-        where: { status: { in: ['BOOKED', 'CONFIRMED'] } },
+        where: {
+          status: { in: ['BOOKED', 'CONFIRMED'] },
+          visit: { is: null },
+        },
         include: { patient: true, doctor: true, room: true },
         orderBy: { date: 'asc' },
       }),
