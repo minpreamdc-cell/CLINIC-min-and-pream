@@ -107,12 +107,12 @@ export default function LoginPage() {
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 space-y-1">
             <p className="font-bold text-slate-800">บัญชีเริ่มต้นสำหรับเข้าใช้งาน (รหัสผ่าน: password123 / PIN: 1234)</p>
             <div className="grid grid-cols-2 gap-1 pt-1 font-mono text-[10px]">
-              <span>• admin (เจ้าของ)</span>
+              <span>• admin (ผู้จัดการ)</span>
+              <span>• headcounter (หัวหน้าเคาน์เตอร์)</span>
               <span>• counter (เคาน์เตอร์)</span>
-              <span>• doctormin (หมอมิน)</span>
-              <span>• doctorpreem (หมอพรีม)</span>
               <span>• assistant (ผู้ช่วย)</span>
-              <span>• finance (การเงิน)</span>
+              <span>• doctormin (ทันตแพทย์ มิน)</span>
+              <span>• doctorpreem (ทันตแพทย์ พรีม)</span>
             </div>
           </div>
         </form>
