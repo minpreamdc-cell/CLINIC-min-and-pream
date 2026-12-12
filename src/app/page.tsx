@@ -884,6 +884,10 @@ export default function TodayQueueCalendarPage() {
                 <span className="w-3 h-3 rounded-md bg-emerald-600 inline-block"></span>
                 ตรวจเสร็จ / รอชำระเงิน
               </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
+                <span className="w-3 h-3 rounded-md bg-orange-400 inline-block"></span>
+                เลื่อนนัดไปวันอื่น
+              </span>
             </div>
             <span className="text-slate-400 hidden sm:inline">
               💡 เอาเมาส์ชี้ที่ช่องว่างแล้วคลิกเพื่อล็อกคิวห้องตรวจได้ทันที
@@ -1007,11 +1011,18 @@ export default function TodayQueueCalendarPage() {
 
                       {/* Room / Doctor Cells */}
                       {columns.map((col: any) => {
-                        const app = appointments.find((a) => {
+                        const matchingApps = appointments.filter((a) => {
                           const matchesCol =
                             viewMode === 'ROOM' ? a.roomId === col.id : a.doctorId === col.id;
                           return matchesCol && a.startTime <= timeStr && a.endTime > timeStr;
                         });
+                        const app =
+                          matchingApps.find(
+                            (a) =>
+                              a.status !== 'RESCHEDULED' &&
+                              a.status !== 'CANCELLED' &&
+                              a.status !== 'NO_SHOW'
+                          ) || matchingApps[0];
 
                         const isBlocked = blockedSlots.find((b) => {
                           const matchesCol =
@@ -1029,7 +1040,15 @@ export default function TodayQueueCalendarPage() {
                           let badgeBg = 'bg-sky-100 text-sky-800 border-sky-200';
                           let statusText = 'นัดล่วงหน้า';
 
-                          if (visitStatus === 'WAITING_EXAM') {
+                          if (app.status === 'RESCHEDULED') {
+                            cardBg = 'bg-orange-50/90 border-orange-400';
+                            badgeBg = 'bg-orange-100 text-orange-900 border-orange-300';
+                            statusText = 'เลื่อนคิวไปวันอื่นแล้ว';
+                          } else if (app.status === 'CANCELLED' || app.status === 'NO_SHOW') {
+                            cardBg = 'bg-slate-100/90 border-slate-400 opacity-80';
+                            badgeBg = 'bg-rose-100 text-rose-700 border-rose-200';
+                            statusText = app.status === 'CANCELLED' ? 'ยกเลิกนัด' : 'ไม่มาตามนัด';
+                          } else if (visitStatus === 'WAITING_EXAM') {
                             cardBg = 'bg-amber-50/95 border-amber-500';
                             badgeBg = 'bg-amber-100 text-amber-900 border-amber-300';
                             statusText = `รอเรียกตรวจ (คิว #${visit.queueNumber})`;
@@ -1118,6 +1137,13 @@ export default function TodayQueueCalendarPage() {
                                     </span>
                                   </div>
 
+                                  {app.status === 'RESCHEDULED' && app.cancelReason && (
+                                    <div className="px-2.5 py-1.5 rounded-lg bg-orange-100/80 border border-orange-300 text-[11px] text-orange-950 font-bold flex items-start gap-1.5 leading-snug">
+                                      <span className="shrink-0">📅</span>
+                                      <span className="break-words">{app.cancelReason}</span>
+                                    </div>
+                                  )}
+
                                   {app.notes && app.notes.trim() && (
                                     <div className="px-2.5 py-1.5 rounded-lg bg-amber-50/95 border border-amber-200/90 text-[11px] text-amber-950 font-medium flex items-start gap-1.5 leading-snug">
                                       <span className="shrink-0">📝</span>
@@ -1165,6 +1191,7 @@ export default function TodayQueueCalendarPage() {
 
                                     <div className="flex items-center gap-1.5">
                                       {(!visit || visitStatus === 'WAITING_EXAM') &&
+                                        app.status !== 'RESCHEDULED' &&
                                         app.status !== 'CANCELLED' &&
                                         app.status !== 'NO_SHOW' && (
                                           <button
@@ -1177,6 +1204,19 @@ export default function TodayQueueCalendarPage() {
                                             <span>เลื่อนคิว</span>
                                           </button>
                                         )}
+                                      {(app.status === 'RESCHEDULED' ||
+                                        app.status === 'CANCELLED' ||
+                                        app.status === 'NO_SHOW') && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleSlotClick(timeStr, col.id)}
+                                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-50 text-sky-700 border border-sky-300 text-[10px] font-bold flex items-center gap-1 transition-all"
+                                          title="ช่องเวลานี้ว่างแล้ว กดเพื่อจองคิวใหม่แทน"
+                                        >
+                                          <PlusCircle className="w-3 h-3" />
+                                          <span>จองคิวใหม่แทนช่องนี้</span>
+                                        </button>
+                                      )}
                                       {!visit && (app.status === 'BOOKED' || app.status === 'CONFIRMED') && (
                                         <button
                                           type="button"

@@ -301,23 +301,62 @@ async function handleAppointmentAction(
       return;
     }
 
-    await prisma.appointment.update({
-      where: { id: appt.id },
-      data: {
-        date: newDate,
-        startTime: newTime,
-        endTime: newEnd,
-        status: 'CONFIRMED',
-        updatedBy: 'คนไข้เลื่อนนัดเองผ่าน LINE',
-      },
-    });
+    const formatShortDate = (d: string) => {
+      const parts = d.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${Number(parts[0]) + 543}` : d;
+    };
+
+    let targetEntityId = appt.id;
+    if (newDate !== appt.date || newTime !== appt.startTime) {
+      await prisma.appointment.update({
+        where: { id: appt.id },
+        data: {
+          status: 'RESCHEDULED',
+          cancelReason: `คนไข้เลื่อนนัดผ่าน LINE ไปวันที่ ${formatShortDate(newDate)} เวลา ${newTime} - ${newEnd} น.`,
+          updatedBy: 'คนไข้เลื่อนนัดเองผ่าน LINE',
+        },
+      });
+
+      const cleanNotes = (appt.notes || '')
+        .replace(/\[คนไข้ขอเลื่อนนัดผ่าน LINE\]/g, '')
+        .trim();
+
+      const newAppt = await prisma.appointment.create({
+        data: {
+          patientId: appt.patientId,
+          doctorId: appt.doctorId,
+          roomId: appt.roomId,
+          typeId: appt.typeId,
+          typeName: appt.typeName,
+          date: newDate,
+          startTime: newTime,
+          endTime: newEnd,
+          durationMinutes: duration,
+          status: 'CONFIRMED',
+          notes: cleanNotes || null,
+          createdBy: 'คนไข้เลื่อนนัดเองผ่าน LINE',
+        },
+      });
+      targetEntityId = newAppt.id;
+    } else {
+      await prisma.appointment.update({
+        where: { id: appt.id },
+        data: {
+          date: newDate,
+          startTime: newTime,
+          endTime: newEnd,
+          status: 'CONFIRMED',
+          updatedBy: 'คนไข้เลื่อนนัดเองผ่าน LINE',
+        },
+      });
+    }
 
     await prisma.auditLog.create({
       data: {
         userName: `${patient.firstNameTh} ${patient.lastNameTh} (LINE)`,
         action: 'LINE_RESCHEDULE_CONFIRMED',
         entityType: 'Appointment',
-        entityId: appt.id,
+        entityId: targetEntityId,
         details: `คนไข้เลื่อนนัดผ่านปฏิทิน LINE เป็น ${newDate} เวลา ${newTime} น.`,
       },
     });

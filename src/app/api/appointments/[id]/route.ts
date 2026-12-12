@@ -97,6 +97,50 @@ export async function PATCH(
         }
       }
 
+      const isDateTimeChanged =
+        targetDate !== existing.date ||
+        targetStart !== existing.startTime ||
+        targetDoctorId !== existing.doctorId ||
+        targetRoomId !== existing.roomId;
+
+      // If rescheduling an un-checked-in appointment to another date/time/room/doctor,
+      // keep the original slot marked as RESCHEDULED so the doctor knows it was moved.
+      if (!existing.visit && isDateTimeChanged) {
+        const formatShortDate = (d: string) => {
+          const parts = d.split('-');
+          return parts.length === 3 ? `${parts[2]}/${parts[1]}/${Number(parts[0]) + 543}` : d;
+        };
+
+        await prisma.appointment.update({
+          where: { id: params.id },
+          data: {
+            status: 'RESCHEDULED',
+            cancelReason: `เลื่อนนัดไปวันที่ ${formatShortDate(targetDate)} เวลา ${targetStart} - ${targetEnd} น.`,
+            updatedBy: user?.fullName || 'เจ้าหน้าที่เคาน์เตอร์',
+          },
+        });
+
+        const created = await prisma.appointment.create({
+          data: {
+            patientId: existing.patientId,
+            doctorId: targetDoctorId,
+            roomId: targetRoomId,
+            typeId: existing.typeId,
+            typeName: existing.typeName,
+            date: targetDate,
+            startTime: targetStart,
+            endTime: targetEnd,
+            durationMinutes: targetDuration,
+            status: existing.status === 'CONFIRMED' ? 'CONFIRMED' : 'BOOKED',
+            notes: notes !== undefined ? notes : existing.notes,
+            createdBy: user?.fullName || 'เจ้าหน้าที่เคาน์เตอร์',
+          },
+          include: { patient: true, doctor: true, room: true, type: true },
+        });
+
+        return NextResponse.json({ appointment: created });
+      }
+
       const updated = await prisma.appointment.update({
         where: { id: params.id },
         data: {
