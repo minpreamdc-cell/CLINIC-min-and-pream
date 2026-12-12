@@ -474,7 +474,7 @@ export default function NewAppointmentModal({
                 </span>
                 <div>
                   <h3 className="text-xs font-extrabold text-slate-800">4. ประเภทการรักษา & หมายเหตุ</h3>
-                  <p className="text-[11px] text-slate-400">คลิกเลือกหัตถการเพื่อปรับระยะเวลานัดอัตโนมัติ</p>
+                  <p className="text-[11px] text-slate-400">คลิกเลือกหัตถการที่ต้องการนัดหมาย</p>
                 </div>
               </div>
 
@@ -492,7 +492,7 @@ export default function NewAppointmentModal({
                           : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300'
                       }`}
                     >
-                      {active ? `✓ ${t.name}` : t.name} ({t.defaultDurationMinutes} นาที)
+                      {active ? `✓ ${t.name}` : t.name}
                     </button>
                   );
                 })}
