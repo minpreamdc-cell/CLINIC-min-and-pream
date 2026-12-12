@@ -1,4 +1,4 @@
-export type UserRole = 'ADMIN' | 'COUNTER' | 'DENTIST' | 'ASSISTANT' | 'FINANCE';
+export type UserRole = 'ADMIN' | 'HEAD_COUNTER' | 'COUNTER' | 'DENTIST' | 'ASSISTANT' | 'FINANCE';
 
 export interface SessionUser {
   id: string;
@@ -13,32 +13,41 @@ export interface SessionUser {
 }
 
 export const ROLE_NAMES_TH: Record<UserRole, string> = {
-  ADMIN: 'เจ้าของคลินิก / ผู้ดูแลระบบ',
-  COUNTER: 'พนักงานหน้าเคาน์เตอร์',
+  ADMIN: 'ผู้จัดการ',
+  HEAD_COUNTER: 'หัวหน้าเคาน์เตอร์',
+  COUNTER: 'เคาน์เตอร์',
   DENTIST: 'ทันตแพทย์',
-  ASSISTANT: 'ผู้ช่วยทันตแพทย์',
-  FINANCE: 'ฝ่ายการเงิน / แคชเชียร์',
+  ASSISTANT: 'ผู้ช่วย',
+  FINANCE: 'หัวหน้าเคาน์เตอร์ / การเงิน',
 };
 
 export const MENU_PERMISSIONS: Record<string, UserRole[]> = {
-  dashboard: ['ADMIN', 'FINANCE'],
-  queue: ['ADMIN', 'COUNTER', 'DENTIST', 'ASSISTANT', 'FINANCE'],
-  'tv-queue': ['ADMIN', 'COUNTER', 'DENTIST', 'ASSISTANT', 'FINANCE'],
-  appointments: ['ADMIN', 'COUNTER', 'ASSISTANT'],
-  patients: ['ADMIN', 'COUNTER', 'DENTIST', 'ASSISTANT'],
-  recall: ['ADMIN', 'COUNTER', 'ASSISTANT'],
-  emr: ['ADMIN', 'DENTIST', 'ASSISTANT'],
-  billing: ['ADMIN', 'COUNTER', 'FINANCE'],
-  ortho: ['ADMIN', 'COUNTER', 'DENTIST'],
-  lab: ['ADMIN', 'DENTIST', 'ASSISTANT', 'COUNTER'],
-  inventory: ['ADMIN', 'COUNTER', 'ASSISTANT', 'FINANCE'],
-  operations: ['ADMIN', 'ASSISTANT', 'COUNTER'],
-  reports: ['ADMIN', 'FINANCE', 'DENTIST'],
-  settings: ['ADMIN', 'COUNTER', 'FINANCE'],
+  dashboard: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'FINANCE'],
+  queue: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST', 'ASSISTANT', 'FINANCE'],
+  'tv-queue': ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST', 'ASSISTANT', 'FINANCE'],
+  appointments: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'ASSISTANT'],
+  patients: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST', 'ASSISTANT'],
+  recall: ['ADMIN', 'HEAD_COUNTER', 'COUNTER'],
+  emr: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST', 'ASSISTANT'],
+  billing: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'FINANCE'],
+  ortho: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST'],
+  lab: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST', 'ASSISTANT'],
+  inventory: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'ASSISTANT'],
+  operations: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'ASSISTANT'],
+  reports: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'FINANCE', 'DENTIST'],
+  settings: ['ADMIN'],
 };
 
 export function canAccessMenu(role: UserRole, menuKey: string): boolean {
   const allowed = MENU_PERMISSIONS[menuKey];
   if (!allowed) return true;
   return allowed.includes(role);
+}
+
+export function canVoidBilling(role?: string | null): boolean {
+  return role === 'ADMIN' || role === 'HEAD_COUNTER' || role === 'FINANCE';
+}
+
+export function canManageUsers(role?: string | null): boolean {
+  return role === 'ADMIN';
 }

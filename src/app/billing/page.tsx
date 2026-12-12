@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { formatThaiDate, formatCurrency } from '@/lib/utils';
 import LineStatusBadge from '@/components/LineStatusBadge';
+import { canVoidBilling } from '@/lib/auth-types';
 
 function BillingContent() {
   const searchParams = useSearchParams();
@@ -29,6 +30,40 @@ function BillingContent() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [currentUserRole, setCurrentUserRole] = useState<string>('');
+  const [voidingId, setVoidingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.user?.role) setCurrentUserRole(data.user.role);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleVoidInvoice = async (inv: any) => {
+    const isReceipt = inv.status === 'PAID' || (inv.receipts && inv.receipts.length > 0);
+    const label = isReceipt ? `ยกเลิกใบเสร็จ (${inv.invoiceNo})` : `ยกเลิกรายการค้างชำระ (${inv.invoiceNo})`;
+    const reason = window.prompt(`กรุณาระบุเหตุผลในการ${label}:`, 'ข้อมูลผิดพลาด / ยกเลิกรายการ');
+    if (reason === null) return;
+
+    setVoidingId(inv.id);
+    try {
+      const res = await fetch(`/api/invoices/${inv.id}/void`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'ไม่สามารถยกเลิกได้');
+      await fetchBillingData();
+    } catch (err: any) {
+      alert(err.message || 'เกิดข้อผิดพลาดในการยกเลิก');
+    } finally {
+      setVoidingId(null);
+    }
+  };
 
   // Active payment modal state
   const [activeInvoice, setActiveInvoice] = useState<any | null>(null);
@@ -410,14 +445,20 @@ function BillingContent() {
                     <td className="px-4 py-3 text-center whitespace-nowrap">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          inv.status === 'PAID'
+                          inv.status === 'VOID' || inv.status === 'CANCELLED'
+                            ? 'bg-slate-200 text-slate-600 line-through'
+                            : inv.status === 'PAID'
                             ? 'bg-emerald-100 text-emerald-800'
                             : inv.status === 'PARTIALLY_PAID'
                             ? 'bg-amber-100 text-amber-800'
                             : 'bg-rose-100 text-rose-800'
                         }`}
                       >
-                        {inv.status === 'PAID'
+                        {inv.status === 'VOID'
+                          ? 'ยกเลิกใบเสร็จแล้ว'
+                          : inv.status === 'CANCELLED'
+                          ? 'ยกเลิกค้างชำระแล้ว'
+                          : inv.status === 'PAID'
                           ? 'ชำระครบแล้ว'
                           : inv.status === 'PARTIALLY_PAID'
                           ? 'ค้างชำระบางส่วน'
@@ -425,7 +466,7 @@ function BillingContent() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                      {inv.status !== 'PAID' && (
+                      {inv.status !== 'PAID' && inv.status !== 'VOID' && inv.status !== 'CANCELLED' && (
                         <>
                           <button
                             type="button"
@@ -459,6 +500,20 @@ function BillingContent() {
                           <span>ใบเสร็จ</span>
                         </Link>
                       )}
+                      {canVoidBilling(currentUserRole) &&
+                        inv.status !== 'VOID' &&
+                        inv.status !== 'CANCELLED' && (
+                          <button
+                            type="button"
+                            disabled={voidingId === inv.id}
+                            onClick={() => handleVoidInvoice(inv)}
+                            className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold rounded-lg text-[11px]"
+                          >
+                            {inv.status === 'PAID' || (inv.receipts && inv.receipts.length > 0)
+                              ? 'ยกเลิกใบเสร็จ'
+                              : 'ยกเลิกค้างชำระ'}
+                          </button>
+                        )}
                     </td>
                   </tr>
                 ))

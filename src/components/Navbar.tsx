@@ -175,11 +175,12 @@ export default function Navbar() {
   });
 
   const roleColorMap: Record<string, string> = {
-    ADMIN: 'bg-indigo-600',
-    COUNTER: 'bg-emerald-500',
-    DENTIST: 'bg-sky-500',
-    FINANCE: 'bg-amber-500',
-    ASSISTANT: 'bg-purple-500',
+    ADMIN: 'bg-teal-600',
+    HEAD_COUNTER: 'bg-sky-500',
+    COUNTER: 'bg-blue-700',
+    DENTIST: 'bg-purple-600',
+    ASSISTANT: 'bg-amber-600',
+    FINANCE: 'bg-sky-500',
   };
 
   const availableUsers =
