@@ -35,15 +35,6 @@ const QUICK_EMR_TEMPLATES = [
     followUp: 'นัดตรวจสุขภาพช่องปากและขูดหินปูนทุก 6 เดือน',
   },
   {
-    label: '🦷 อุดฟันคอมโพสิต',
-    cc: 'มีรอยฟันผุ / เสียวฟันเวลาดื่มน้ำเย็นหรือทานของหวาน',
-    pe: 'ตรวจพบฟันผุถึงชั้นเนื้อฟัน (Dentine caries) เคาะไม่เจ็บ ขอบเหงือกปกติ',
-    dx: 'K02.1 โรคฟันผุถึงชั้นเนื้อฟัน (Dental caries of dentine)',
-    tx: 'กรอกำจัดเนื้อฟันผุออก ทาสารยึดติด (Bonding) และอุดบูรณะด้วย Composite Resin สีเหมือนฟัน ขัดแต่งเช็กจุดสบฟันเรียบร้อย',
-    advice: 'หลีกเลี่ยงการเคี้ยวอาหารแข็งบริเวณซี่ที่อุด 24 ชั่วโมง หากเคี้ยวแล้วรู้สึกสูงหรือปวดให้กลับมาปรับแต่งได้',
-    followUp: 'นัดตรวจติดตามทุก 6 เดือน',
-  },
-  {
     label: '钳 ถอนฟัน / ผ่าฟันคุด',
     cc: 'ปวดฟัน / ฟันคุดขึ้นเบียดซี่ข้างเคียง ต้องการถอนออก',
     pe: 'ตรวจพบฟันผุทะลุโพรงประสาทฟัน / ฟันกรามคุด เหงือกโดยรอบบวมแดงเล็กน้อย',
@@ -687,42 +678,8 @@ export default function ClinicalExamEmrPage() {
             )}
 
             <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">1. อาการสำคัญ (CC)</label>
-                  <textarea
-                    rows={2}
-                    value={chiefComplaint}
-                    onChange={(e) => setChiefComplaint(e.target.value)}
-                    placeholder="กดปุ่มแม่แบบด้านบน หรือพิมพ์สั้นๆ..."
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">2. ผลการตรวจในช่องปาก (PE)</label>
-                  <textarea
-                    rows={2}
-                    value={physicalExam}
-                    onChange={(e) => setPhysicalExam(e.target.value)}
-                    placeholder="ผลตรวจช่องปาก..."
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-              </div>
-
               <div>
-                <label className="block font-bold text-slate-700 mb-1">3. การวินิจฉัย (Diagnosis)</label>
-                <input
-                  type="text"
-                  value={diagnosis}
-                  onChange={(e) => setDiagnosis(e.target.value)}
-                  placeholder="การวินิจฉัยโรค..."
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-semibold"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">4. หัตถการที่ทำในวันนี้ (Treatment Done)</label>
+                <label className="block font-bold text-slate-700 mb-1">1. หัตถการที่ทำในวันนี้ (Treatment Done)</label>
                 <textarea
                   rows={2}
                   value={treatmentDescription}
@@ -734,7 +691,7 @@ export default function ClinicalExamEmrPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">5. คำแนะนำหลังรักษา</label>
+                  <label className="block font-bold text-slate-700 mb-1">2. คำแนะนำหลังรักษา</label>
                   <textarea
                     rows={2}
                     value={advice}
@@ -743,7 +700,7 @@ export default function ClinicalExamEmrPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">6. แผนการนัดครั้งต่อไป</label>
+                  <label className="block font-bold text-slate-700 mb-1">3. แผนการนัดครั้งต่อไป</label>
                   <textarea
                     rows={2}
                     value={followUpPlan}

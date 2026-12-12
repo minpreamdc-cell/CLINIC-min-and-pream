@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   UserPlus,
@@ -19,6 +19,8 @@ import {
   ChevronDown,
   ChevronUp,
   Upload,
+  Clock,
+  RotateCcw,
 } from 'lucide-react';
 
 interface Props {
@@ -92,6 +94,47 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
   const [lang, setLang] = useState<'TH' | 'EN'>('TH');
   const [showMoreInfo, setShowMoreInfo] = useState(true);
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
+  const [bpSys, setBpSys] = useState('');
+  const [bpDia, setBpDia] = useState('');
+  const [pulse, setPulse] = useState('');
+  const [bpHistory, setBpHistory] = useState<string[]>([]);
+  const [restSecondsLeft, setRestSecondsLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (restSecondsLeft === null || restSecondsLeft <= 0) return;
+    const timer = setInterval(() => {
+      setRestSecondsLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [restSecondsLeft]);
+
+  const sysNum = bpSys ? Number(bpSys) : 0;
+  const diaNum = bpDia ? Number(bpDia) : 0;
+  const pulseNum = pulse ? Number(pulse) : 0;
+
+  const isHighBp = sysNum >= 140 || diaNum >= 90;
+  const isLowBp = (sysNum > 0 && sysNum < 90) || (diaNum > 0 && diaNum < 60);
+  const isAbnormalPulse = pulseNum > 0 && (pulseNum < 60 || pulseNum > 100);
+  const isAbnormalVital = isHighBp || isLowBp || isAbnormalPulse;
+
+  const vitalWarnings: string[] = [];
+  if (isHighBp) vitalWarnings.push(`ความดันสูง (${bpSys || '-'}/${bpDia || '-'} mmHg)`);
+  if (isLowBp) vitalWarnings.push(`ความดันต่ำ (${bpSys || '-'}/${bpDia || '-'} mmHg)`);
+  if (pulseNum > 100) vitalWarnings.push(`ชีพจรเร็ว (${pulse} bpm)`);
+  if (pulseNum > 0 && pulseNum < 60) vitalWarnings.push(`ชีพจรช้า (${pulse} bpm)`);
+
+  const handleRetakeVital = () => {
+    const recordParts: string[] = [];
+    if (bpSys || bpDia) recordParts.push(`${bpSys || '-'}/${bpDia || '-'} mmHg`);
+    if (pulse) recordParts.push(`ชีพจร ${pulse} bpm`);
+    if (recordParts.length > 0) {
+      setBpHistory((prev) => [...prev, `ครั้งที่ ${prev.length + 1}: ${recordParts.join(' • ')}`]);
+    }
+    setBpSys('');
+    setBpDia('');
+    setPulse('');
+    setRestSecondsLeft(null);
+  };
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -256,7 +299,17 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
       .filter(Boolean)
       .join(' ');
 
+    const bpText =
+      bpSys || bpDia || pulse
+        ? `สัญญาณชีพแรกรับ: BP ${bpSys || '-'}/${bpDia || '-'} mmHg${pulse ? `, ชีพจร ${pulse} bpm` : ''}${
+            bpHistory.length > 0 ? ` (วัดก่อนพัก: ${bpHistory.join(' ; ')})` : ''
+          }`
+        : bpHistory.length > 0
+        ? `สัญญาณชีพ: ${bpHistory.join(' ; ')}`
+        : '';
+
     const combinedNotes = [
+      bpText,
       formData.nickname ? `ชื่อเล่น: ${formData.nickname}` : '',
       formData.nationality ? `สัญชาติ: ${formData.nationality}` : '',
       formData.lineId ? `LINE ID: ${formData.lineId}` : '',
@@ -923,6 +976,158 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
                   />
                 )}
               </div>
+
+              {/* 4. ความดันโลหิต & ชีพจร */}
+              <div
+                className={`p-3 rounded-xl border space-y-2 transition-colors ${
+                  isAbnormalVital
+                    ? 'border-rose-400 bg-rose-50/90'
+                    : (bpSys || bpDia || pulse)
+                    ? 'border-emerald-300 bg-emerald-50/40'
+                    : 'border-slate-200/80 bg-slate-50/60'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800">
+                    ความดันโลหิต & ชีพจร
+                  </span>
+                  {isAbnormalVital ? (
+                    <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold animate-pulse">
+                      ⚠️ ผิดปกติ
+                    </span>
+                  ) : (bpSys || bpDia || pulse) ? (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                      ✓ ปกติ
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-slate-400">mmHg / bpm</span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                      ความดันตัวบน
+                    </label>
+                    <input
+                      type="number"
+                      min={40}
+                      max={260}
+                      value={bpSys}
+                      onChange={(e) => setBpSys(e.target.value)}
+                      placeholder="120"
+                      className={`w-full px-2 py-1.5 text-xs font-mono font-bold rounded-lg border bg-white focus:outline-none focus:ring-2 ${
+                        isHighBp || isLowBp
+                          ? 'border-rose-400 text-rose-700 focus:ring-rose-500'
+                          : 'border-slate-300 text-slate-800 focus:ring-sky-500'
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                      ความดันตัวล่าง
+                    </label>
+                    <input
+                      type="number"
+                      min={30}
+                      max={180}
+                      value={bpDia}
+                      onChange={(e) => setBpDia(e.target.value)}
+                      placeholder="80"
+                      className={`w-full px-2 py-1.5 text-xs font-mono font-bold rounded-lg border bg-white focus:outline-none focus:ring-2 ${
+                        isHighBp || isLowBp
+                          ? 'border-rose-400 text-rose-700 focus:ring-rose-500'
+                          : 'border-slate-300 text-slate-800 focus:ring-sky-500'
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                      ชีพจร (bpm)
+                    </label>
+                    <input
+                      type="number"
+                      min={30}
+                      max={220}
+                      value={pulse}
+                      onChange={(e) => setPulse(e.target.value)}
+                      placeholder="75"
+                      className={`w-full px-2 py-1.5 text-xs font-mono font-bold rounded-lg border bg-white focus:outline-none focus:ring-2 ${
+                        isAbnormalPulse
+                          ? 'border-rose-400 text-rose-700 focus:ring-rose-500'
+                          : 'border-slate-300 text-slate-800 focus:ring-sky-500'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {isAbnormalVital && (
+                  <div className="p-2.5 rounded-lg bg-rose-100 border border-rose-300 text-rose-900 space-y-2">
+                    <div className="flex items-start gap-1.5 text-[11px] font-bold">
+                      <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                      <div>
+                        <p>{vitalWarnings.join(' • ')}</p>
+                        <p className="text-[10px] font-medium text-rose-800 mt-0.5">
+                          หากคนไข้เพิ่งเดินหรือวิ่งมา ให้นั่งพัก 5 นาทีแล้ววัดซ้ำใหม่อีกครั้ง
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {restSecondsLeft === null ? (
+                        <button
+                          type="button"
+                          onClick={() => setRestSecondsLeft(300)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold flex items-center gap-1 shadow-sm"
+                        >
+                          <Clock className="w-3 h-3" />
+                          <span>เริ่มจับเวลานั่งพัก 5 นาที</span>
+                        </button>
+                      ) : restSecondsLeft > 0 ? (
+                        <div className="px-2.5 py-1 rounded-lg bg-white border border-rose-300 text-rose-800 text-[10px] font-mono font-extrabold flex items-center gap-1.5">
+                          <Clock className="w-3 h-3 text-rose-600 animate-spin" />
+                          <span>
+                            นั่งพักเหลือ {String(Math.floor(restSecondsLeft / 60)).padStart(2, '0')}:
+                            {String(restSecondsLeft % 60).padStart(2, '0')} นาที
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setRestSecondsLeft(null)}
+                            className="text-slate-400 hover:text-rose-700 ml-1"
+                            title="ยกเลิกจับเวลา"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">
+                          ✓ ครบ 5 นาทีแล้ว กรุณากรอกค่าใหม่
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleRetakeVital}
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-rose-300 text-rose-800 text-[10px] font-bold flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>วัดซ้ำ / กรอกค่าใหม่</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {bpHistory.length > 0 && (
+                  <div className="text-[10px] text-slate-600 bg-white/80 border border-slate-200 rounded-lg px-2.5 py-1.5 space-y-0.5">
+                    <span className="font-bold text-slate-700">ประวัติวัดก่อนพัก:</span>
+                    {bpHistory.map((h, i) => (
+                      <div key={i} className="font-mono text-rose-700">
+                        {h}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* CARD 2.2: การติดต่อ */}
@@ -1059,8 +1264,9 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
                 </div>
               </div>
 
-              {/* รายละเอียดเพิ่มเติมของสิทธิการรักษา (แสดงอัตโนมัติหรือกรอกเพิ่มได้) */}
-              <div className="p-2.5 rounded-xl bg-teal-50/50 border border-teal-200/70 space-y-2">
+              {/* รายละเอียดเพิ่มเติมของสิทธิการรักษา (แสดงเฉพาะสิทธิที่ต้องใช้ข้อมูลกรมธรรม์/หน่วยงาน) */}
+              {selectedRightConfig.requiresPolicy && (
+                <div className="p-2.5 rounded-xl bg-teal-50/50 border border-teal-200/70 space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[10px] font-bold text-teal-900 mb-0.5">
@@ -1124,6 +1330,7 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
                   </div>
                 </div>
               </div>
+              )}
             </div>
           </div>
 

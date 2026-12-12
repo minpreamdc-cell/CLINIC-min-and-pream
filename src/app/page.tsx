@@ -28,6 +28,7 @@ import NewAppointmentModal from '@/components/NewAppointmentModal';
 import WalkInModal from '@/components/WalkInModal';
 import NewPatientModal from '@/components/NewPatientModal';
 import RescheduleModal from '@/components/RescheduleModal';
+import DoctorScheduleView from '@/components/DoctorScheduleView';
 
 function getLocalDateStr(): string {
   const now = new Date();
@@ -68,6 +69,17 @@ export default function TodayQueueCalendarPage() {
   const [slotStepMinutes, setSlotStepMinutes] = useState<10 | 15 | 30>(30);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ username: string; fullName: string; role: string } | null>(null);
+  const [forceFullClinicView, setForceFullClinicView] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.user) setCurrentUser(data.user);
+      })
+      .catch(() => {});
+  }, []);
 
   const [appointments, setAppointments] = useState<any[]>([]);
   const [doctors, setDoctors] = useState<any[]>([]);
@@ -331,6 +343,33 @@ export default function TodayQueueCalendarPage() {
   };
 
   const columns = viewMode === 'ROOM' ? rooms : doctors;
+
+  if (currentUser?.role === 'DENTIST' && !forceFullClinicView) {
+    if (loading && rooms.length === 0) {
+      return (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3 shadow-sm">
+          <div className="w-8 h-8 border-4 border-emerald-200 border-t-emerald-700 rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-semibold text-slate-700">กำลังโหลดตารางออกตรวจทันตแพทย์...</p>
+        </div>
+      );
+    }
+    return (
+      <DoctorScheduleView
+        currentUser={currentUser}
+        selectedDate={selectedDate}
+        setSelectedDate={setSelectedDate}
+        todayStr={getLocalDateStr()}
+        appointments={appointments}
+        queueVisits={queueVisits}
+        doctors={doctors}
+        rooms={rooms}
+        roomDoctors={roomDoctors}
+        onRefresh={fetchData}
+        onUpdateVisitStatus={handleUpdateVisitStatus}
+        onSwitchToFullView={() => setForceFullClinicView(true)}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
