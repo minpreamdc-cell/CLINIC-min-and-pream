@@ -13,7 +13,7 @@ import {
   Repeat,
   PlusCircle,
 } from 'lucide-react';
-import { formatThaiDate } from '@/lib/utils';
+import { formatThaiDate, formatPatientFullName } from '@/lib/utils';
 import NewAppointmentModal from '@/components/NewAppointmentModal';
 import LineStatusBadge from '@/components/LineStatusBadge';
 
@@ -266,7 +266,7 @@ export default function AppointmentsPage() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-bold text-slate-900">
-                          {app.patient.firstNameTh} {app.patient.lastNameTh}
+                          {formatPatientFullName(app.patient, false)}
                         </span>
                         <LineStatusBadge connected={app.patient?.lineUserId} />
                       </div>

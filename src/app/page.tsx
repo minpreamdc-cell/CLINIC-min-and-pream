@@ -23,7 +23,7 @@ import {
   CalendarClock,
   Timer,
 } from 'lucide-react';
-import { formatThaiDate, formatCurrency } from '@/lib/utils';
+import { formatThaiDate, formatCurrency, formatPatientFullName } from '@/lib/utils';
 import NewAppointmentModal from '@/components/NewAppointmentModal';
 import WalkInModal from '@/components/WalkInModal';
 import NewPatientModal from '@/components/NewPatientModal';
@@ -40,17 +40,17 @@ function renderLineBadge(lineUserId?: string | null) {
   if (lineUserId) {
     return (
       <span
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#06C755] text-white text-[10px] font-bold shadow-sm"
+        className="inline-flex items-center gap-1 px-1.5 py-0 rounded border border-emerald-200 bg-emerald-50/90 text-emerald-700 text-[9px] font-semibold leading-4"
         title="เชื่อมต่อ LINE OA แล้ว"
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-white" />
+        <span className="w-1.5 h-1.5 rounded-full bg-[#06C755]" />
         LINE
       </span>
     );
   }
   return (
     <span
-      className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-400 text-[10px] font-medium"
+      className="inline-flex items-center px-1.5 py-0 rounded border border-slate-200/80 bg-slate-50 text-slate-400 text-[9px] font-medium leading-4"
       title="คนไข้ยังไม่เชื่อมต่อ LINE OA"
     >
       ยังไม่เชื่อม LINE
@@ -595,7 +595,7 @@ export default function TodayQueueCalendarPage() {
                         </span>
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-800 truncate">
-                            {v.patient.firstNameTh} {v.patient.lastNameTh}
+                            {formatPatientFullName(v.patient, false)}
                           </p>
                           <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                             <p className="text-[10px] text-slate-400">DN: {v.patient.dn}</p>
@@ -741,7 +741,7 @@ export default function TodayQueueCalendarPage() {
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <p className="text-xs font-bold text-slate-800">
-                              {v.patient.firstNameTh} {v.patient.lastNameTh}
+                              {formatPatientFullName(v.patient, false)}
                             </p>
                             {renderLineBadge(v.patient?.lineUserId)}
                           </div>
@@ -806,7 +806,7 @@ export default function TodayQueueCalendarPage() {
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <p className="text-xs font-bold text-slate-800">
-                                {v.patient.firstNameTh} {v.patient.lastNameTh}
+                                {formatPatientFullName(v.patient, false)}
                               </p>
                               {renderLineBadge(v.patient?.lineUserId)}
                             </div>
@@ -861,7 +861,7 @@ export default function TodayQueueCalendarPage() {
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="font-semibold text-slate-800">
-                          {v.patient.firstNameTh} {v.patient.lastNameTh}
+                          {formatPatientFullName(v.patient, false)}
                         </p>
                         {renderLineBadge(v.patient?.lineUserId)}
                       </div>
@@ -1233,8 +1233,7 @@ export default function TodayQueueCalendarPage() {
                                           href={`/patients/${app.patientId}`}
                                           className="text-xs sm:text-sm font-extrabold text-slate-900 hover:text-sky-700 hover:underline truncate"
                                         >
-                                          {app.patient.title || 'คุณ'}
-                                          {app.patient.firstNameTh} {app.patient.lastNameTh}
+                                          {formatPatientFullName({ ...app.patient, title: app.patient.title || 'คุณ' })}
                                         </Link>
                                         <span className="px-1.5 py-0.5 rounded-md bg-white/90 border border-slate-200 text-slate-700 font-mono text-[10px] font-bold">
                                           {app.patient.dn}

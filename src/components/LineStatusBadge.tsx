@@ -11,10 +11,10 @@ export default function LineStatusBadge({ connected, className = '' }: LineStatu
   if (connected) {
     return (
       <span
-        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#06C755] text-white text-[10px] font-bold shadow-sm shrink-0 ${className}`}
+        className={`inline-flex items-center gap-1 px-1.5 py-0 rounded border border-emerald-200 bg-emerald-50/90 text-emerald-700 text-[9px] font-semibold shrink-0 leading-4 ${className}`}
         title="เชื่อมต่อ LINE OA แล้ว"
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-white" />
+        <span className="w-1.5 h-1.5 rounded-full bg-[#06C755]" />
         LINE
       </span>
     );
@@ -22,7 +22,7 @@ export default function LineStatusBadge({ connected, className = '' }: LineStatu
 
   return (
     <span
-      className={`inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-400 text-[10px] font-medium shrink-0 ${className}`}
+      className={`inline-flex items-center px-1.5 py-0 rounded border border-slate-200/80 bg-slate-50 text-slate-400 text-[9px] font-medium shrink-0 leading-4 ${className}`}
       title="คนไข้ยังไม่เชื่อมต่อ LINE OA"
     >
       ยังไม่เชื่อม LINE

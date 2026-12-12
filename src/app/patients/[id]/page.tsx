@@ -18,7 +18,7 @@ import {
   History,
   CheckCircle,
 } from 'lucide-react';
-import { formatThaiDate, formatThaiDateTime, formatCurrency } from '@/lib/utils';
+import { formatThaiDate, formatThaiDateTime, formatCurrency, formatPatientFullName } from '@/lib/utils';
 import FdiToothChart from '@/components/FdiToothChart';
 import PatientClinicalDocsTab from '@/components/PatientClinicalDocsTab';
 import LineStatusBadge from '@/components/LineStatusBadge';
@@ -252,7 +252,7 @@ export default function PatientProfilePage() {
                 </span>
                 <LineStatusBadge connected={patient.lineUserId} />
                 <h1 className="text-xl font-bold text-slate-900">
-                  {patient.title} {patient.firstNameTh} {patient.lastNameTh}
+                  {formatPatientFullName(patient)}
                 </h1>
                 {patient.firstNameEn && (
                   <span className="text-xs text-slate-400 font-medium">

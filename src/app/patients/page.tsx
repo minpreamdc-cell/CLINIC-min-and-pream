@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Users, Search, UserPlus, Phone, ShieldAlert, ChevronRight, Calendar } from 'lucide-react';
-import { formatThaiDate } from '@/lib/utils';
+import { formatThaiDate, formatPatientFullName } from '@/lib/utils';
 import NewPatientModal from '@/components/NewPatientModal';
 import LineStatusBadge from '@/components/LineStatusBadge';
 
@@ -153,7 +153,7 @@ export default function PatientsPage() {
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
-                        <span>{p.title} {p.firstNameTh} {p.lastNameTh}</span>
+                        <span>{formatPatientFullName(p)}</span>
                         <LineStatusBadge connected={p.lineUserId} />
                       </div>
                       {p.firstNameEn && (

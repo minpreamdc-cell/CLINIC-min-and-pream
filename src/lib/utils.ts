@@ -98,3 +98,29 @@ export const TOOTH_CONDITIONS_CONFIG: Record<string, { label: string; color: str
   IMPLANT: { label: 'รากฟันเทียม (Implant)', color: '#0891b2', bg: '#cffafe' },
   VENEER: { label: 'วีเนียร์ (Veneer)', color: '#059669', bg: '#ecfdf5' },
 };
+
+export function extractPatientNickname(notes?: string | null): string {
+  if (!notes) return '';
+  const match = notes.match(/ชื่อเล่น:\s*([^|\n]+)/);
+  return match ? match[1].trim() : '';
+}
+
+export function formatPatientFullName(
+  patient:
+    | {
+        title?: string | null;
+        firstNameTh?: string | null;
+        lastNameTh?: string | null;
+        notes?: string | null;
+        nickname?: string | null;
+      }
+    | null
+    | undefined,
+  includeTitle = true
+): string {
+  if (!patient) return '';
+  const nick = patient.nickname || extractPatientNickname(patient.notes);
+  const titlePrefix = includeTitle && patient.title ? patient.title : '';
+  const baseName = `${titlePrefix}${patient.firstNameTh || ''} ${patient.lastNameTh || ''}`.trim();
+  return nick ? `${baseName} (${nick})` : baseName;
+}

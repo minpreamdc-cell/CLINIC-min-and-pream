@@ -16,7 +16,7 @@ import {
   Stethoscope,
   RefreshCw,
 } from 'lucide-react';
-import { formatThaiDate, formatCurrency } from '@/lib/utils';
+import { formatThaiDate, formatCurrency, formatPatientFullName } from '@/lib/utils';
 import LineStatusBadge from '@/components/LineStatusBadge';
 
 interface DoctorScheduleViewProps {
@@ -395,8 +395,7 @@ export default function DoctorScheduleView({
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-bold text-slate-900 truncate">
-                            {app.patient?.title || ''}
-                            {app.patient?.firstNameTh} {app.patient?.lastNameTh}
+                            {formatPatientFullName(app.patient)}
                           </span>
                           <LineStatusBadge connected={app.patient?.lineUserId} />
                         </div>
@@ -501,6 +500,9 @@ export default function DoctorScheduleView({
                                       className="text-xs font-extrabold text-slate-900 hover:text-teal-700 text-left"
                                     >
                                       {v.patient.title} {v.patient.firstNameTh} {v.patient.lastNameTh}
+                                      {formatPatientFullName(v.patient, false).includes('(')
+                                        ? ` (${formatPatientFullName(v.patient, false).split('(')[1]}`
+                                        : ''}
                                     </button>
                                     <LineStatusBadge connected={v.patient?.lineUserId} />
                                   </div>
@@ -577,6 +579,9 @@ export default function DoctorScheduleView({
                                         className="text-xs font-extrabold text-slate-900 hover:text-sky-700 text-left"
                                       >
                                         {v.patient.title} {v.patient.firstNameTh} {v.patient.lastNameTh}
+                                      {formatPatientFullName(v.patient, false).includes('(')
+                                        ? ` (${formatPatientFullName(v.patient, false).split('(')[1]}`
+                                        : ''}
                                       </button>
                                       <LineStatusBadge connected={v.patient?.lineUserId} />
                                     </div>
@@ -690,8 +695,7 @@ export default function DoctorScheduleView({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-extrabold text-slate-900">
-                    {drawerPatient?.title || ''}
-                    {drawerPatient?.firstNameTh} {drawerPatient?.lastNameTh}
+                    {formatPatientFullName(drawerPatient)}
                   </h3>
                   <LineStatusBadge connected={drawerPatient?.lineUserId} />
                 </div>

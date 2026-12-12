@@ -148,6 +148,9 @@ export default function ClinicalExamEmrPage() {
   const [advice, setAdvice] = useState('');
   const [followUpPlan, setFollowUpPlan] = useState('');
   const [editReason, setEditReason] = useState('');
+  const [isEditingSigned, setIsEditingSigned] = useState(false);
+  const [emrSaveMessage, setEmrSaveMessage] = useState<string | null>(null);
+  const [emrSaveError, setEmrSaveError] = useState<string | null>(null);
 
   // Procedure Entry
   const [procedureCode, setProcedureCode] = useState('D10');
@@ -242,9 +245,18 @@ export default function ClinicalExamEmrPage() {
       if (!res.ok) throw new Error(data.error);
 
       setEditReason('');
+      setIsEditingSigned(false);
+      setEmrSaveError(null);
+      const timeNow = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false });
+      setEmrSaveMessage(
+        signNow
+          ? `บันทึกและลงนามเวชระเบียนเรียบร้อยแล้ว (เวลา ${timeNow} น.)`
+          : `พักบันทึกข้อมูลชั่วคราวเรียบร้อยแล้ว (เวลา ${timeNow} น.)`
+      );
       await fetchEmrData();
     } catch (err: any) {
       console.error(err.message || 'Failed to save EMR');
+      setEmrSaveError(err.message || 'ไม่สามารถบันทึกเวชระเบียนได้');
     } finally {
       setSavingEmr(false);
     }
@@ -624,7 +636,7 @@ export default function ClinicalExamEmrPage() {
                 <Stethoscope className="w-5 h-5 text-sky-600" />
                 <div>
                   <h3 className="text-sm font-bold text-slate-800">
-                    บันทึกการตรวจรักษา (กดเลือกแม่แบบ 1-Click ไม่ต้องพิมพ์เอง)
+                    บันทึกการตรวจรักษา
                   </h3>
                 </div>
               </div>
@@ -640,32 +652,81 @@ export default function ClinicalExamEmrPage() {
               )}
             </div>
 
-            {/* 1-CLICK TEMPLATE BUTTONS FOR DOCTOR */}
-            <div className="p-3 bg-sky-50/70 border border-sky-200 rounded-2xl space-y-2">
-              <span className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
-                <Zap className="w-4 h-4 text-sky-600" />
-                <span>กดปุ่มด้านล่างเพื่อเติมข้อความเวชระเบียนอัตโนมัติ (1-Click Auto-Fill):</span>
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {QUICK_EMR_TEMPLATES.map((tpl, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => applyQuickTemplate(tpl)}
-                    className="px-3.5 py-2 rounded-xl bg-white hover:bg-sky-600 hover:text-white text-slate-800 border border-sky-300 font-bold text-xs shadow-2xs transition-all"
-                  >
-                    {tpl.label}
-                  </button>
-                ))}
+            {emrSaveMessage && (
+              <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-xs text-emerald-900 font-bold">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{emrSaveMessage}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmrSaveMessage(null)}
+                  className="text-emerald-600 hover:text-emerald-800"
+                >
+                  ✕
+                </button>
               </div>
-            </div>
+            )}
 
-            {/* If signed previously and now editing: Edit Reason required */}
-            {medicalRecord?.isSigned && (
+            {emrSaveError && (
+              <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl flex items-center justify-between gap-2 text-xs text-rose-900 font-bold">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{emrSaveError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmrSaveError(null)}
+                  className="text-rose-600 hover:text-rose-800"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* If signed previously: show clear green saved status; only show edit reason box when doctor clicks Edit */}
+            {medicalRecord?.isSigned && !isEditingSigned && (
+              <div className="p-3 bg-emerald-50/80 border border-emerald-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900">
+                <div className="flex items-center gap-2 font-bold">
+                  <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    เวชระเบียนนี้ถูกบันทึกและลงนามเรียบร้อยแล้ว
+                    {medicalRecord?.updatedAt
+                      ? ` (${new Date(medicalRecord.updatedAt).toLocaleTimeString('th-TH', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        })} น.)`
+                      : ''}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingSigned(true)}
+                  className="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px]"
+                >
+                  แก้ไขเพิ่มเติม
+                </button>
+              </div>
+            )}
+
+            {medicalRecord?.isSigned && isEditingSigned && (
               <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl space-y-1.5 text-xs text-amber-900">
-                <div className="flex items-center gap-1.5 font-bold text-amber-800">
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  <span>เวชระเบียนนี้ลงนามแล้ว หากต้องการแก้ไขเพิ่มเติม กรุณาระบุเหตุผลสั้นๆ:</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 font-bold text-amber-800">
+                    <AlertTriangle className="w-4 h-4 text-amber-600" />
+                    <span>ระบุเหตุผลสั้นๆ สำหรับการแก้ไขเวชระเบียนที่ลงนามแล้ว:</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditingSigned(false);
+                      setEditReason('');
+                    }}
+                    className="text-[11px] font-semibold text-amber-700 hover:underline"
+                  >
+                    ยกเลิกแก้ไข
+                  </button>
                 </div>
                 <input
                   type="text"
