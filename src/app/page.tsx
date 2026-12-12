@@ -29,17 +29,22 @@ import WalkInModal from '@/components/WalkInModal';
 import NewPatientModal from '@/components/NewPatientModal';
 import RescheduleModal from '@/components/RescheduleModal';
 
+function getLocalDateStr(): string {
+  const now = new Date();
+  const bangkok = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  return bangkok.toISOString().split('T')[0];
+}
+
+let latestFetchSeq = 0;
+
 export default function TodayQueueCalendarPage() {
-  const [selectedDate, setSelectedDate] = useState<string>(
-    new Date().toISOString().split('T')[0]
-  );
+  const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateStr());
   const [rangeMode, setRangeMode] = useState<boolean>(false);
-  const [endDate, setEndDate] = useState<string>(
-    new Date().toISOString().split('T')[0]
-  );
+  const [endDate, setEndDate] = useState<string>(() => getLocalDateStr());
   const [viewMode, setViewMode] = useState<'ROOM' | 'DOCTOR'>('ROOM');
   const [compactSchedule, setCompactSchedule] = useState<boolean>(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [appointments, setAppointments] = useState<any[]>([]);
   const [doctors, setDoctors] = useState<any[]>([]);
@@ -76,7 +81,9 @@ export default function TodayQueueCalendarPage() {
   }>({});
 
   const fetchData = async () => {
+    const seq = ++latestFetchSeq;
     setLoading(true);
+    setLoadError(null);
     try {
       const effectiveEnd = endDate >= selectedDate ? endDate : selectedDate;
       const queryStr = rangeMode
@@ -84,12 +91,25 @@ export default function TodayQueueCalendarPage() {
         : `date=${selectedDate}`;
 
       const [appRes, queueRes] = await Promise.all([
-        fetch(`/api/appointments?${queryStr}`),
-        fetch(`/api/queue?${queryStr}`),
+        fetch(`/api/appointments?${queryStr}`, { cache: 'no-store' }),
+        fetch(`/api/queue?${queryStr}`, { cache: 'no-store' }),
       ]);
 
-      const appData = await appRes.json();
-      const queueData = await queueRes.json();
+      if (appRes.status === 401 || queueRes.status === 401) {
+        window.location.href = '/login';
+        return;
+      }
+
+      if (!appRes.ok || !queueRes.ok) {
+        throw new Error(`โหลดข้อมูลไม่สำเร็จ (${appRes.status}/${queueRes.status})`);
+      }
+
+      const [appData, queueData] = await Promise.all([
+        appRes.json(),
+        queueRes.json(),
+      ]);
+
+      if (seq !== latestFetchSeq) return;
 
       setAppointments(appData.appointments || []);
       setDoctors(appData.doctors || []);
@@ -99,10 +119,14 @@ export default function TodayQueueCalendarPage() {
 
       setQueueVisits(queueData.visits || []);
       if (queueData.stats) setQueueStats(queueData.stats);
-    } catch (e) {
+    } catch (e: any) {
+      if (seq !== latestFetchSeq) return;
       console.error(e);
+      setLoadError(e?.message || 'ไม่สามารถโหลดข้อมูลคิวและตารางนัดหมายได้');
     } finally {
-      setLoading(false);
+      if (seq === latestFetchSeq) {
+        setLoading(false);
+      }
     }
   };
 
@@ -402,6 +426,36 @@ export default function TodayQueueCalendarPage() {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+          <div className="text-xs font-medium text-rose-800">
+            ⚠️ {loadError}
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchData()}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors shrink-0"
+          >
+            โหลดใหม่อีกครั้ง
+          </button>
+        </div>
+      )}
+
+      {loading && rooms.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3 shadow-sm">
+          <div className="w-8 h-8 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-semibold text-slate-700">กำลังโหลดคิวและตารางนัดหมาย...</p>
+          <p className="text-xs text-slate-400">โปรดรอสักครู่ ระบบกำลังดึงข้อมูลห้องตรวจและรายการนัดล่าสุด</p>
+        </div>
+      ) : (
+        <>
+      {loading && (
+        <div className="bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2 text-xs font-medium text-sky-700 flex items-center gap-2">
+          <span className="w-3.5 h-3.5 border-2 border-sky-300 border-t-sky-600 rounded-full animate-spin inline-block" />
+          <span>กำลังอัปเดตข้อมูลล่าสุด...</span>
+        </div>
+      )}
 
       {/* Real-time Queue Board: 4 Stage Panels */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -1183,6 +1237,8 @@ export default function TodayQueueCalendarPage() {
           </div>
         </div>
       </div>
+        </>
+      )}
 
       {/* Modals */}
       <NewAppointmentModal
