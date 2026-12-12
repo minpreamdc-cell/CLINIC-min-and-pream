@@ -25,6 +25,7 @@ interface Props {
   doctors: any[];
   rooms: any[];
   appointmentTypes: any[];
+  roomDoctors?: Record<string, string>;
 }
 
 const TIME_SLOTS = [
@@ -54,6 +55,7 @@ export default function NewAppointmentModal({
   doctors,
   rooms,
   appointmentTypes,
+  roomDoctors: initialRoomDoctors,
 }: Props) {
   const [patients, setPatients] = useState<any[]>([]);
   const [patientSearch, setPatientSearch] = useState('');
@@ -64,18 +66,47 @@ export default function NewAppointmentModal({
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [doctorId, setDoctorId] = useState(initialDoctorId || (doctors[0]?.id || ''));
   const [roomId, setRoomId] = useState(initialRoomId || (rooms[0]?.id || ''));
+  const [dailyRoomDoctors, setDailyRoomDoctors] = useState<Record<string, string>>(initialRoomDoctors || {});
   const [typeId, setTypeId] = useState('');
   const [notes, setNotes] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const resolveDoctorForRoom = (targetRoomId: string, map: Record<string, string>) => {
+    if (map[targetRoomId]) return map[targetRoomId];
+    const fallback = doctors.find((d) => d.defaultRoomId === targetRoomId) || doctors[0];
+    return fallback?.id || '';
+  };
+
   useEffect(() => {
     if (initialDate) setDate(initialDate);
     if (initialTime) setStartTime(initialTime);
-    if (initialDoctorId) setDoctorId(initialDoctorId);
+    const nextRoomId = initialRoomId || rooms[0]?.id || '';
     if (initialRoomId) setRoomId(initialRoomId);
-  }, [initialDate, initialTime, initialDoctorId, initialRoomId]);
+    if (initialRoomDoctors) setDailyRoomDoctors(initialRoomDoctors);
+    if (initialDoctorId) {
+      setDoctorId(initialDoctorId);
+    } else if (nextRoomId) {
+      setDoctorId(resolveDoctorForRoom(nextRoomId, initialRoomDoctors || {}));
+    }
+  }, [initialDate, initialTime, initialDoctorId, initialRoomId, initialRoomDoctors]);
+
+  useEffect(() => {
+    if (!isOpen || !date) return;
+    fetch(`/api/rooms/daily-doctor?date=${date}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.roomDoctors) {
+          setDailyRoomDoctors(data.roomDoctors);
+          const activeRoom = roomId || rooms[0]?.id || '';
+          if (activeRoom) {
+            setDoctorId(resolveDoctorForRoom(activeRoom, data.roomDoctors));
+          }
+        }
+      })
+      .catch(() => {});
+  }, [date, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -88,12 +119,9 @@ export default function NewAppointmentModal({
       .catch(() => {});
   }, [patientSearch, isOpen]);
 
-  const handleDoctorSelect = (docId: string) => {
-    setDoctorId(docId);
-    const doc = doctors.find((d) => d.id === docId);
-    if (doc?.defaultRoomId) {
-      setRoomId(doc.defaultRoomId);
-    }
+  const handleRoomSelect = (selectedRoomId: string) => {
+    setRoomId(selectedRoomId);
+    setDoctorId(resolveDoctorForRoom(selectedRoomId, dailyRoomDoctors));
   };
 
   const handleTypeSelect = (selectedTypeId: string) => {
@@ -322,7 +350,7 @@ export default function NewAppointmentModal({
               )}
             </div>
 
-            {/* Card 2: Doctor & Room Selection Cards */}
+            {/* Card 2: Room Selection Cards (Doctor auto-assigned by daily room roster) */}
             <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3 flex-1">
               <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
                 <span className="w-7 h-7 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center">
@@ -330,68 +358,45 @@ export default function NewAppointmentModal({
                 </span>
                 <div>
                   <h3 className="text-xs font-extrabold text-slate-800">
-                    2. ทันตแพทย์ & ห้องตรวจ <span className="text-rose-500">*</span>
+                    2. ห้องตรวจที่ใช้ <span className="text-rose-500">*</span>
                   </h3>
-                  <p className="text-[11px] text-slate-400">เลือกแพทย์จะผูกห้องตรวจประจำให้อัตโนมัติ (เปลี่ยนแยกได้)</p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-[11px] font-bold text-slate-700">เลือกทันตแพทย์ผู้รักษา</label>
-                <div className="grid grid-cols-1 gap-2">
-                  {doctors.map((d) => {
-                    const active = doctorId === d.id;
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => handleDoctorSelect(d.id)}
-                        className={`p-2.5 rounded-xl border text-left transition-all flex items-center justify-between ${
-                          active
-                            ? 'bg-sky-50/80 border-sky-500 ring-1 ring-sky-500 text-sky-950'
-                            : 'bg-slate-50/60 border-slate-200 hover:bg-white text-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className="w-3 h-3 rounded-full shrink-0"
-                            style={{ backgroundColor: d.colorCode || '#0284c7' }}
-                          />
-                          <div>
-                            <p className="text-xs font-extrabold">
-                              {d.fullName} ({d.nickname})
-                            </p>
-                            <p className="text-[10px] text-slate-500">{d.specialty || 'ทันตกรรมทั่วไป'}</p>
-                          </div>
-                        </div>
-                        {active && (
-                          <span className="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-bold">
-                            เลือกแล้ว
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                  <p className="text-[11px] text-slate-400">เลือกห้องตรวจ ระบบจะผูกทันตแพทย์ประจำห้องของวันนั้นให้อัตโนมัติ</p>
                 </div>
               </div>
 
               <div className="pt-1">
-                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">ห้องตรวจที่ใช้</label>
-                <div className="grid grid-cols-2 gap-2">
+                <label className="block text-[11px] font-bold text-slate-700 mb-2">เลือกห้องตรวจ</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {rooms.map((r) => {
                     const active = roomId === r.id;
+                    const assignedDocId = resolveDoctorForRoom(r.id, dailyRoomDoctors);
+                    const assignedDoc = doctors.find((d) => d.id === assignedDocId);
                     return (
                       <button
                         key={r.id}
                         type="button"
-                        onClick={() => setRoomId(r.id)}
-                        className={`px-3 py-2 rounded-xl border text-xs font-bold transition-all text-center ${
+                        onClick={() => handleRoomSelect(r.id)}
+                        className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1 ${
                           active
-                            ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
-                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400'
+                            ? 'bg-teal-600 text-white border-teal-600 shadow-sm ring-1 ring-teal-600'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400 hover:bg-white'
                         }`}
                       >
-                        {r.name}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold">{r.name}</span>
+                          {active && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold">
+                              เลือกแล้ว
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            active ? 'text-teal-50' : 'text-slate-500'
+                          }`}
+                        >
+                          แพทย์วันนี้: {assignedDoc?.nickname || assignedDoc?.fullName || 'ยังไม่ระบุ'}
+                        </span>
                       </button>
                     );
                   })}
@@ -428,17 +433,39 @@ export default function NewAppointmentModal({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">เวลาเริ่ม (24 ชม.)</label>
-                  <select
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full px-3 py-1.5 text-xs font-mono font-bold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  >
-                    {TIME_SLOTS.map((t) => (
-                      <option key={t} value={t}>
-                        {t} น.
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      aria-label="ชั่วโมงเริ่ม"
+                      value={startTime.split(':')[0] || '09'}
+                      onChange={(e) => {
+                        const mins = startTime.split(':')[1] || '00';
+                        setStartTime(`${e.target.value}:${mins}`);
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono font-bold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    >
+                      {Array.from({ length: 13 }, (_, i) => String(i + 9).padStart(2, '0')).map((h) => (
+                        <option key={h} value={h}>
+                          {h} น.
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-slate-400 font-bold">:</span>
+                    <select
+                      aria-label="นาทีเริ่ม"
+                      value={startTime.split(':')[1] || '00'}
+                      onChange={(e) => {
+                        const hrs = startTime.split(':')[0] || '09';
+                        setStartTime(`${hrs}:${e.target.value}`);
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono font-bold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    >
+                      {['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
 

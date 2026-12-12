@@ -65,6 +65,7 @@ export default function TodayQueueCalendarPage() {
   const [endDate, setEndDate] = useState<string>(() => getLocalDateStr());
   const [viewMode, setViewMode] = useState<'ROOM' | 'DOCTOR'>('ROOM');
   const [compactSchedule, setCompactSchedule] = useState<boolean>(false);
+  const [slotStepMinutes, setSlotStepMinutes] = useState<10 | 15 | 30>(30);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -73,6 +74,7 @@ export default function TodayQueueCalendarPage() {
   const [rooms, setRooms] = useState<any[]>([]);
   const [appointmentTypes, setAppointmentTypes] = useState<any[]>([]);
   const [blockedSlots, setBlockedSlots] = useState<any[]>([]);
+  const [roomDoctors, setRoomDoctors] = useState<Record<string, string>>({});
 
   const [queueVisits, setQueueVisits] = useState<any[]>([]);
   const [queueStats, setQueueStats] = useState<any>({
@@ -138,6 +140,7 @@ export default function TodayQueueCalendarPage() {
       setRooms(appData.rooms || []);
       setAppointmentTypes(appData.appointmentTypes || []);
       setBlockedSlots(appData.blockedSlots || []);
+      setRoomDoctors(appData.roomDoctors || {});
 
       setQueueVisits(queueData.visits || []);
       if (queueData.stats) setQueueStats(queueData.stats);
@@ -223,9 +226,33 @@ export default function TodayQueueCalendarPage() {
       date: selectedDate,
       time: timeStr,
       roomId: viewMode === 'ROOM' ? columnId : undefined,
-      doctorId: viewMode === 'DOCTOR' ? columnId : undefined,
+      doctorId:
+        viewMode === 'DOCTOR'
+          ? columnId
+          : roomDoctors[columnId] || doctors.find((d) => d.defaultRoomId === columnId)?.id,
     });
     setIsAppModalOpen(true);
+  };
+
+  const handleAssignRoomDoctor = async (targetRoomId: string, targetDoctorId: string) => {
+    setRoomDoctors((prev) => ({ ...prev, [targetRoomId]: targetDoctorId }));
+    try {
+      const res = await fetch('/api/rooms/daily-doctor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: selectedDate,
+          roomId: targetRoomId,
+          doctorId: targetDoctorId,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.roomDoctors) setRoomDoctors(data.roomDoctors);
+      }
+    } catch (err) {
+      console.error('Assign daily room doctor error:', err);
+    }
   };
 
   const handleCheckIn = async (appointmentId: string) => {
@@ -288,13 +315,20 @@ export default function TodayQueueCalendarPage() {
     }
   };
 
-  // Generate 30-min time slots from 09:00 to 22:00
+  // Generate time slots from 09:00 to 22:00 according to selected interval (10 / 15 / 30 mins)
   const timeSlots: string[] = [];
-  for (let hour = 9; hour <= 21; hour++) {
-    timeSlots.push(`${String(hour).padStart(2, '0')}:00`);
-    timeSlots.push(`${String(hour).padStart(2, '0')}:30`);
+  for (let m = 9 * 60; m < 22 * 60; m += slotStepMinutes) {
+    const hh = String(Math.floor(m / 60)).padStart(2, '0');
+    const mm = String(m % 60).padStart(2, '0');
+    timeSlots.push(`${hh}:${mm}`);
   }
   timeSlots.push('22:00');
+
+  const addMinutesToTime = (timeStr: string, minsToAdd: number): string => {
+    const [h, m] = timeStr.split(':').map(Number);
+    const total = h * 60 + m + minsToAdd;
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  };
 
   const columns = viewMode === 'ROOM' ? rooms : doctors;
 
@@ -824,6 +858,27 @@ export default function TodayQueueCalendarPage() {
 
             {/* View Switchers & Compact Mode */}
             <div className="flex flex-wrap items-center gap-2.5">
+              <div
+                className="inline-flex items-center bg-slate-200/70 p-1 rounded-xl text-[11px] font-bold"
+                title="เลือกความละเอียดช่วงเวลาในตาราง"
+              >
+                <span className="px-2 text-slate-500 hidden sm:inline">ช่วงเวลา:</span>
+                {([10, 15, 30] as const).map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    onClick={() => setSlotStepMinutes(step)}
+                    className={`px-2.5 py-1 rounded-lg transition-all ${
+                      slotStepMinutes === step
+                        ? 'bg-white text-sky-900 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {step} นาที
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
                 onClick={() => setCompactSchedule(!compactSchedule)}
@@ -950,6 +1005,28 @@ export default function TodayQueueCalendarPage() {
                             ? `${col.chairNumber} • นัดวันนี้ ${colApps.length} เคส`
                             : `${col.specialty || 'ทันตกรรมทั่วไป'} • นัดวันนี้ ${colApps.length} เคส`}
                         </p>
+                        {viewMode === 'ROOM' && doctors.length > 0 && (
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            <span className="text-[10px] font-bold text-slate-500 shrink-0">แพทย์วันนี้:</span>
+                            <select
+                              aria-label={`เลือกแพทย์ประจำ ${col.name}`}
+                              value={
+                                roomDoctors[col.id] ||
+                                doctors.find((d) => d.defaultRoomId === col.id)?.id ||
+                                doctors[0]?.id ||
+                                ''
+                              }
+                              onChange={(e) => handleAssignRoomDoctor(col.id, e.target.value)}
+                              className="px-2 py-0.5 rounded-lg border border-sky-200 bg-white text-[11px] font-bold text-sky-900 focus:outline-none focus:ring-2 focus:ring-sky-400 shadow-sm max-w-[160px]"
+                            >
+                              {doctors.map((d) => (
+                                <option key={d.id} value={d.id}>
+                                  {d.nickname || d.fullName}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -981,9 +1058,11 @@ export default function TodayQueueCalendarPage() {
               {timeSlots
                 .filter((timeStr) => {
                   if (!compactSchedule) return true;
-                  return appointments.some((a) => a.startTime <= timeStr && a.endTime > timeStr);
+                  const slotEndStr = addMinutesToTime(timeStr, slotStepMinutes);
+                  return appointments.some((a) => a.startTime < slotEndStr && a.endTime > timeStr);
                 })
                 .map((timeStr) => {
+                  const slotEndStr = addMinutesToTime(timeStr, slotStepMinutes);
                   const isFullHour = timeStr.endsWith(':00');
                   return (
                     <div
@@ -1014,7 +1093,7 @@ export default function TodayQueueCalendarPage() {
                         const matchingApps = appointments.filter((a) => {
                           const matchesCol =
                             viewMode === 'ROOM' ? a.roomId === col.id : a.doctorId === col.id;
-                          return matchesCol && a.startTime <= timeStr && a.endTime > timeStr;
+                          return matchesCol && a.startTime < slotEndStr && a.endTime > timeStr;
                         });
                         const app =
                           matchingApps.find(
@@ -1027,11 +1106,12 @@ export default function TodayQueueCalendarPage() {
                         const isBlocked = blockedSlots.find((b) => {
                           const matchesCol =
                             viewMode === 'ROOM' ? b.roomId === col.id : b.doctorId === col.id;
-                          return matchesCol && b.startTime <= timeStr && b.endTime > timeStr;
+                          return matchesCol && b.startTime < slotEndStr && b.endTime > timeStr;
                         });
 
                         if (app) {
-                          const isStartOfApp = app.startTime === timeStr;
+                          const isStartOfApp =
+                            app.startTime >= timeStr && app.startTime < slotEndStr;
                           const visit = app.visit;
                           const visitStatus = visit?.status;
 
@@ -1332,6 +1412,7 @@ export default function TodayQueueCalendarPage() {
         doctors={doctors}
         rooms={rooms}
         appointmentTypes={appointmentTypes}
+        roomDoctors={roomDoctors}
       />
 
       <WalkInModal

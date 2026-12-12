@@ -57,7 +57,9 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const [appointments, doctors, rooms, appointmentTypes, blockedSlots] = await Promise.all([
+    const targetDateForRooms = date || startDate || new Date().toISOString().split('T')[0];
+
+    const [appointments, doctors, rooms, appointmentTypes, blockedSlots, dailyRoomSetting] = await Promise.all([
       prisma.appointment.findMany({
         where,
         include: {
@@ -91,7 +93,34 @@ export async function GET(req: NextRequest) {
             where: { date },
           })
         : [],
+      prisma.clinicSetting.findUnique({
+        where: { id: `room_doctors_${targetDateForRooms}` },
+      }),
     ]);
+
+    let savedRoomMap: Record<string, string> = {};
+    if (dailyRoomSetting?.clinicNameEn) {
+      try {
+        const parsed = JSON.parse(dailyRoomSetting.clinicNameEn);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          savedRoomMap = parsed;
+        }
+      } catch {
+        savedRoomMap = {};
+      }
+    }
+
+    const roomDoctors: Record<string, string> = {};
+    for (const r of rooms) {
+      if (savedRoomMap[r.id] && doctors.some((d: any) => d.id === savedRoomMap[r.id])) {
+        roomDoctors[r.id] = savedRoomMap[r.id];
+      } else {
+        const defaultDoc = doctors.find((d: any) => d.defaultRoomId === r.id) || doctors[0];
+        if (defaultDoc) {
+          roomDoctors[r.id] = defaultDoc.id;
+        }
+      }
+    }
 
     return NextResponse.json({
       appointments,
@@ -99,6 +128,7 @@ export async function GET(req: NextRequest) {
       rooms,
       appointmentTypes,
       blockedSlots,
+      roomDoctors,
     });
   } catch (error) {
     console.error('GET appointments error:', error);

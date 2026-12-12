@@ -155,17 +155,39 @@ export default function RescheduleModal({
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     เวลาเริ่มใหม่
                   </label>
-                  <select
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white"
-                  >
-                    {timeOptions.map((t) => (
-                      <option key={t} value={t}>
-                        {t} น.
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      aria-label="ชั่วโมงเริ่มใหม่"
+                      value={startTime.split(':')[0] || '09'}
+                      onChange={(e) => {
+                        const mins = startTime.split(':')[1] || '00';
+                        setStartTime(`${e.target.value}:${mins}`);
+                      }}
+                      className="w-full px-2.5 py-2 text-xs font-mono font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white"
+                    >
+                      {Array.from({ length: 13 }, (_, i) => String(i + 9).padStart(2, '0')).map((h) => (
+                        <option key={h} value={h}>
+                          {h} น.
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-slate-400 font-bold">:</span>
+                    <select
+                      aria-label="นาทีเริ่มใหม่"
+                      value={startTime.split(':')[1] || '00'}
+                      onChange={(e) => {
+                        const hrs = startTime.split(':')[0] || '09';
+                        setStartTime(`${hrs}:${e.target.value}`);
+                      }}
+                      className="w-full px-2.5 py-2 text-xs font-mono font-semibold border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white"
+                    >
+                      {['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
 
