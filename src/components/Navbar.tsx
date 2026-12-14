@@ -67,19 +67,30 @@ export default function Navbar() {
       if (savedPin !== null) setIsPinned(savedPin === 'true');
     } catch {}
 
-    // Fetch current user
+    // Load cached user immediately to prevent menu flicker on navigation/refresh
     if (!isPublicPage) {
-      fetch('/api/auth/me?list=1')
+      try {
+        const cached = sessionStorage.getItem('minpreem_user');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.role) setCurrentUser(parsed);
+        }
+      } catch {}
+
+      fetch('/api/auth/me', { cache: 'no-store' })
         .then(async (res) => {
           if (res.status === 401) {
+            try { sessionStorage.removeItem('minpreem_user'); } catch {}
             router.push('/login');
             return null;
           }
           return res.ok ? res.json() : null;
         })
         .then((data) => {
-          if (data?.user) setCurrentUser(data.user);
-          if (data?.users) setDbUsers(data.users);
+          if (data?.user) {
+            setCurrentUser(data.user);
+            try { sessionStorage.setItem('minpreem_user', JSON.stringify(data.user)); } catch {}
+          }
         })
         .catch(() => {});
     }
@@ -147,8 +158,9 @@ export default function Navbar() {
   };
 
   const handleLogout = async () => {
+    try { sessionStorage.removeItem('minpreem_user'); } catch {}
     await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
+    window.location.href = '/login';
   };
 
   const navItems = [
@@ -166,13 +178,15 @@ export default function Navbar() {
     { key: 'settings', label: 'ตั้งค่า', href: '/settings', icon: Settings },
   ];
 
-  const currentRole = currentUser?.role || 'COUNTER';
+  const currentRole = currentUser?.role;
 
-  const visibleNavItems = navItems.filter((item) => {
-    const allowed = MENU_PERMISSIONS[item.key];
-    if (!allowed) return true;
-    return allowed.includes(currentRole as UserRole);
-  });
+  const visibleNavItems = currentRole
+    ? navItems.filter((item) => {
+        const allowed = MENU_PERMISSIONS[item.key];
+        if (!allowed) return true;
+        return allowed.includes(currentRole as UserRole);
+      })
+    : [];
 
   const roleColorMap: Record<string, string> = {
     ADMIN: 'bg-teal-600',
@@ -335,7 +349,14 @@ export default function Navbar() {
 
           {/* Navigation Menu Links */}
           <nav className="px-3 py-2 space-y-1 overflow-y-auto max-h-[calc(100vh-210px)] no-scrollbar">
-            {visibleNavItems.map((item) => {
+            {!currentRole ? (
+              <div className="space-y-2 py-2 px-1">
+                <div className="h-9 rounded-xl bg-slate-100 animate-pulse" />
+                <div className="h-9 rounded-xl bg-slate-100 animate-pulse" />
+                <div className="h-9 rounded-xl bg-slate-100 animate-pulse" />
+              </div>
+            ) : (
+            visibleNavItems.map((item) => {
               const Icon = item.icon;
               const isActive =
                 pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
@@ -382,7 +403,8 @@ export default function Navbar() {
                   )}
                 </Link>
               );
-            })}
+            })
+            )}
           </nav>
         </div>
 

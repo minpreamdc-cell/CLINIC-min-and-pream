@@ -27,6 +27,13 @@ export default function LoginPage() {
       if (!res.ok) {
         throw new Error(data.error || 'เข้าสู่ระบบไม่สำเร็จ');
       }
+      try {
+        if (data?.user) {
+          sessionStorage.setItem('minpreem_user', JSON.stringify(data.user));
+        } else {
+          sessionStorage.removeItem('minpreem_user');
+        }
+      } catch {}
       window.location.href = '/';
     } catch (err: any) {
       setError(err.message || 'ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง');

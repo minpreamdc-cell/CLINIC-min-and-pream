@@ -27,9 +27,21 @@ export default function ReportsPage() {
   const [doctors, setDoctors] = useState<any[]>([]);
   const [reportData, setReportData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<{ username: string; fullName: string; role: string } | null>(null);
 
   useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('minpreem_user');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.role) {
+          setCurrentUser(parsed);
+          if (parsed.role === 'DENTIST') setActiveTab('doctor-fees');
+        }
+      }
+    } catch {}
+
     fetch('/api/auth/me', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -40,7 +52,8 @@ export default function ReportsPage() {
           }
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setAuthReady(true));
   }, []);
 
   useEffect(() => {
@@ -118,12 +131,13 @@ export default function ReportsPage() {
   };
 
   useEffect(() => {
+    if (!authReady) return;
     if (activeTab === 'daily-close') {
       fetchDailyClose();
     } else {
       fetchReports();
     }
-  }, [activeTab, startDate, endDate, doctorId, closeDate]);
+  }, [authReady, activeTab, startDate, endDate, doctorId, closeDate]);
 
   const handleDailyCloseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
