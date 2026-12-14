@@ -27,6 +27,41 @@ export default function ReportsPage() {
   const [doctors, setDoctors] = useState<any[]>([]);
   const [reportData, setReportData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState<{ username: string; fullName: string; role: string } | null>(null);
+
+  useEffect(() => {
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.user) {
+          setCurrentUser(data.user);
+          if (data.user.role === 'DENTIST') {
+            setActiveTab('doctor-fees');
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (currentUser?.role !== 'DENTIST' || doctors.length === 0) return;
+    const uName = (currentUser.username || '').toLowerCase();
+    const fName = (currentUser.fullName || '').toLowerCase();
+    const matched =
+      doctors.find((d) => {
+        const docName = (d.fullName || '').toLowerCase();
+        const docNick = (d.nickname || '').toLowerCase();
+        if (fName && (docName.includes(fName) || fName.includes(docName) || (docNick && fName.includes(docNick)))) {
+          return true;
+        }
+        if (uName.includes('min') && (docNick.includes('มิน') || docName.includes('มิน'))) return true;
+        if (uName.includes('preem') && (docNick.includes('พรีม') || docName.includes('พรีม'))) return true;
+        return false;
+      }) || doctors[0];
+    if (matched && doctorId !== matched.id) {
+      setDoctorId(matched.id);
+    }
+  }, [currentUser, doctors]);
 
   // Daily Close State
   const [closeDate, setCloseDate] = useState(new Date().toISOString().split('T')[0]);
@@ -184,7 +219,9 @@ export default function ReportsPage() {
     document.body.removeChild(link);
   };
 
-  const tabs = [
+  const isDentist = currentUser?.role === 'DENTIST';
+
+  const allTabs = [
     { key: 'dashboard', label: 'ภาพรวมแดชบอร์ด (Overview)' },
     { key: 'daily-close', label: 'ปิดยอดประจำวัน (Daily Close)' },
     { key: 'treatments', label: '1. รายการรักษา' },
@@ -199,6 +236,10 @@ export default function ReportsPage() {
     { key: 'deposits', label: '10. เงินมัดจำ' },
   ];
 
+  const tabs = isDentist
+    ? [{ key: 'doctor-fees', label: 'รายได้แพทย์ / ค่า DF' }]
+    : allTabs;
+
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
@@ -207,10 +248,12 @@ export default function ReportsPage() {
           <div>
             <h1 className="text-lg font-bold text-slate-800 flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-sky-600" />
-              <span>รายงาน การเงิน และปิดยอดประจำวัน</span>
+              <span>{isDentist ? 'รายได้แพทย์ / ค่า DF ของฉัน' : 'รายงาน การเงิน และปิดยอดประจำวัน'}</span>
             </h1>
             <p className="text-xs text-slate-500">
-              วิเคราะห์รายได้ตามวันที่รับเงินจริง (Cash-basis), สรุปยอด DF แพทย์, และกระทบยอดปิดกะ
+              {isDentist
+                ? 'สรุปยอดหัตถการ ค่า DF และสลิปรายได้แพทย์ประจำตัว'
+                : 'วิเคราะห์รายได้ตามวันที่รับเงินจริง (Cash-basis), สรุปยอด DF แพทย์, และกระทบยอดปิดกะ'}
             </p>
           </div>
 
@@ -252,11 +295,14 @@ export default function ReportsPage() {
             <span className="font-semibold text-slate-500">แพทย์:</span>
             <select
               value={doctorId}
+              disabled={isDentist}
               onChange={(e) => setDoctorId(e.target.value)}
-              className="px-3 py-1.5 border border-slate-300 rounded-xl bg-white"
+              className={`px-3 py-1.5 border border-slate-300 rounded-xl ${
+                isDentist ? 'bg-slate-100 text-slate-700 font-semibold' : 'bg-white'
+              }`}
             >
-              <option value="all">ทันตแพทย์ทุกคน</option>
-              {doctors.map((d) => (
+              {!isDentist && <option value="all">ทันตแพทย์ทุกคน</option>}
+              {(isDentist ? doctors.filter((d) => d.id === doctorId) : doctors).map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.fullName} ({d.nickname})
                 </option>
