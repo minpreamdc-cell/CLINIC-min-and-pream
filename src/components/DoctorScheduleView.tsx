@@ -491,11 +491,7 @@ export default function DoctorScheduleView({
 
         {/* RIGHT COLUMN: ห้องตรวจ & คิวรอตรวจ */}
         <div className="space-y-4">
-          <div
-            className={`grid gap-4 ${
-              displayRooms.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
-            }`}
-          >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
             {displayRooms.map((room) => {
               const roomVisits = queueVisits.filter(
                 (v) =>
@@ -522,7 +518,7 @@ export default function DoctorScheduleView({
                   <div className="px-4 py-3 bg-[#1e5c45] text-white space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-extrabold">
-                        {formatRoomDisplayName(room.name, activeDoctor)} · รักษา {inExamList.length} · รอ {waitingList.length}
+                        {(room.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim()} · รักษา {inExamList.length} · รอ {waitingList.length}
                       </h3>
                       {(maxDelay > 0 || maxWait > 0) && (
                         <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold inline-flex items-center gap-1 shadow-sm">
