@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -19,9 +19,12 @@ import {
   Zap,
   CheckCircle2,
   X,
+  Search,
+  Calendar,
 } from 'lucide-react';
 import { formatThaiDate, formatThaiDateTime, formatCurrency } from '@/lib/utils';
 import FdiToothChart from '@/components/FdiToothChart';
+import NextVisitModal from '@/components/NextVisitModal';
 
 // 1-Click SOAP Note Templates for Non-Tech Friendly Doctor Experience
 const QUICK_EMR_TEMPLATES = [
@@ -73,6 +76,18 @@ const QUICK_PROCEDURES = [
   { code: 'D70', name: 'ปรับเครื่องมือจัดฟันรายเดือน', price: 1500, color: 'bg-purple-50 border-purple-300 text-purple-900 hover:bg-purple-100' },
   { code: 'D40', name: 'รักษารากฟันหน้า', price: 4500, color: 'bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100' },
   { code: 'D50', name: 'ครอบฟัน Zirconia', price: 12000, color: 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100' },
+];
+
+const STANDARD_DRUG_PRESETS: { name: string; defaultDosage: string }[] = [
+  { name: 'Amoxicillin 500mg', defaultDosage: 'รับประทานครั้งละ 1 เม็ด หลังอาหาร เช้า-กลางวัน-เย็น (ทานติดต่อกันจนหมด)' },
+  { name: 'Ibuprofen 400mg', defaultDosage: 'รับประทานครั้งละ 1 เม็ด หลังอาหารทันที เช้า-กลางวัน-เย็น เมื่อปวดหรือบวม' },
+  { name: 'Paracetamol 500mg', defaultDosage: 'รับประทานครั้งละ 1-2 เม็ด ทุก 4-6 ชั่วโมง เมื่อมีอาการปวด' },
+  { name: 'Clindamycin 300mg (สำหรับผู้แพ้ Penicillin)', defaultDosage: 'รับประทานครั้งละ 1 เม็ด หลังอาหาร เช้า-กลางวัน-เย็น (ทานติดต่อกันจนหมด)' },
+  { name: 'Metronidazole 400mg', defaultDosage: 'รับประทานครั้งละ 1 เม็ด หลังอาหาร เช้า-กลางวัน-เย็น (ห้ามดื่มแอลกอฮอล์)' },
+  { name: 'Azithromycin 250mg', defaultDosage: 'รับประทานครั้งละ 2 เม็ด วันละ 1 ครั้ง ก่อนอาหารหรือหลังอาหาร 2 ชม.' },
+  { name: 'Mefenamic Acid 500mg', defaultDosage: 'รับประทานครั้งละ 1 เม็ด หลังอาหารทันที เมื่อมีอาการปวด' },
+  { name: 'Dexamethasone 0.5mg', defaultDosage: 'รับประทานครั้งละ 1 เม็ด หลังอาหาร เช้า-เย็น (ลดบวม)' },
+  { name: 'Chlorhexidine Mouthwash 0.12%', defaultDosage: 'อมบ้วนปาก 15 มล. นาน 30 วินาที วันละ 2 ครั้ง เช้า-ก่อนนอน (หลังแปรงฟัน 30 นาที)' },
 ];
 
 // 1-Click Prescription Sets
@@ -173,7 +188,11 @@ export default function ClinicalExamEmrPage() {
   const [printAllLabelsModal, setPrintAllLabelsModal] = useState(false);
 
   const [savingEmr, setSavingEmr] = useState(false);
+  const [isNextVisitModalOpen, setIsNextVisitModalOpen] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState<string>('');
+  const [drugOptions, setDrugOptions] = useState<{ name: string; defaultDosage?: string }[]>(STANDARD_DRUG_PRESETS);
+  const [isDrugDropdownOpen, setIsDrugDropdownOpen] = useState(false);
+  const drugDropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     fetch('/api/auth/me', { cache: 'no-store' })
@@ -184,7 +203,37 @@ export default function ClinicalExamEmrPage() {
         }
       })
       .catch(() => {});
+
+    fetch('/api/inventory/items?category=MEDICINE', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const invDrugs = (data?.items || []).map((item: any) => ({
+          name: item.name,
+          defaultDosage: item.notes || undefined,
+        }));
+        if (invDrugs.length > 0) {
+          const merged = [...STANDARD_DRUG_PRESETS];
+          for (const d of invDrugs) {
+            if (!merged.some((m) => m.name.toLowerCase() === d.name.toLowerCase())) {
+              merged.push(d);
+            }
+          }
+          setDrugOptions(merged);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!isDrugDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (drugDropdownRef.current && !drugDropdownRef.current.contains(e.target as Node)) {
+        setIsDrugDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isDrugDropdownOpen]);
 
   const fetchEmrData = async (showLoader: boolean = false) => {
     if (showLoader === true) setLoading(true);
@@ -415,11 +464,32 @@ export default function ClinicalExamEmrPage() {
   };
 
   // 1-Click Finish Exam & Send to Counter Billing
-  const handleCompleteAndSendToBilling = async () => {
+  const handleCompleteAndSendToBilling = async (nextVisitPayload?: {
+    typeId: string;
+    typeName: string;
+    durationMinutes: number;
+    intervalDays: number;
+    nextDate: string;
+    nextTime: string;
+    doctorId: string;
+    counterNote: string;
+  }) => {
     setSavingEmr(true);
     try {
-      // 1. Auto-save & sign EMR if not yet signed
-      if (!medicalRecord?.isSigned) {
+      const nextFollowUpSummary = nextVisitPayload
+        ? `นัดครั้งต่อไป: ${formatThaiDate(nextVisitPayload.nextDate)}${
+            nextVisitPayload.nextTime ? ` เวลา ${nextVisitPayload.nextTime} น.` : ''
+          } • ${nextVisitPayload.typeName} (${nextVisitPayload.durationMinutes} นาที)${
+            nextVisitPayload.counterNote ? ` • โน้ตเคาน์เตอร์: ${nextVisitPayload.counterNote}` : ''
+          }`
+        : followUpPlan;
+
+      if (nextVisitPayload) {
+        setFollowUpPlan(nextFollowUpSummary);
+      }
+
+      // 1. Auto-save & sign EMR if not yet signed (or update followUpPlan)
+      if (!medicalRecord?.isSigned || nextVisitPayload) {
         const vitalsTag = `[BP: ${bpSystolic}/${bpDiastolic} mmHg, HR: ${heartRate} bpm, ยาชา: ${anesthesiaNote}]`;
         const finalPe = physicalExam.includes('mmHg')
           ? physicalExam
@@ -434,8 +504,27 @@ export default function ClinicalExamEmrPage() {
             diagnosis: diagnosis || 'ตรวจรักษาตามอาการ',
             treatmentDescription: treatmentDescription || 'ให้การรักษาทางทันตกรรมเรียบร้อย',
             advice,
-            followUpPlan,
+            followUpPlan: nextFollowUpSummary,
             signNow: true,
+          }),
+        });
+      }
+
+      // 1.5 If nextTime is specified, create an actual Appointment record
+      if (nextVisitPayload && nextVisitPayload.nextTime) {
+        await fetch('/api/appointments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            patientId: visit.patientId,
+            doctorId: nextVisitPayload.doctorId || visit.doctorId,
+            roomId: visit.roomId,
+            typeId: nextVisitPayload.typeId || undefined,
+            typeName: nextVisitPayload.typeName,
+            date: nextVisitPayload.nextDate,
+            startTime: nextVisitPayload.nextTime,
+            durationMinutes: nextVisitPayload.durationMinutes,
+            notes: nextVisitPayload.counterNote || undefined,
           }),
         });
       }
@@ -447,11 +536,16 @@ export default function ClinicalExamEmrPage() {
         body: JSON.stringify({ visitId }),
       });
 
-      // 3. Set visit status to WAITING_PAYMENT
+      // 3. Set visit status to WAITING_PAYMENT (and attach counter note if provided)
+      const queueBody: any = { status: 'WAITING_PAYMENT' };
+      if (nextVisitPayload) {
+        const prevNote = visit?.notes ? `${visit.notes}\n` : '';
+        queueBody.notes = `${prevNote}[${nextFollowUpSummary}]`.trim();
+      }
       await fetch(`/api/queue/${visitId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'WAITING_PAYMENT' }),
+        body: JSON.stringify(queueBody),
       });
 
       if (currentUserRole === 'DENTIST') {
@@ -530,25 +624,32 @@ export default function ClinicalExamEmrPage() {
             </div>
           </div>
 
-          {/* Giant 1-Click Complete Button for Doctor */}
-          <div className="flex flex-col items-end gap-1">
-            <button
-              type="button"
-              onClick={handleCompleteAndSendToBilling}
-              disabled={savingEmr}
-              className="px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-sm rounded-2xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
-            >
-              <CheckCircle2 className="w-5 h-5" />
-              <span>
-                {currentUserRole === 'DENTIST'
-                  ? '✅ ตรวจเสร็จสิ้น → ส่งไปห้องชำระเงิน'
-                  : '✅ ตรวจเสร็จสิ้น → ส่งไปหน้าชำระเงิน & ออกใบเสร็จทันที'}
-              </span>
-            </button>
+          {/* Complete & Next Visit Buttons */}
+          <div className="flex flex-col items-end gap-1.5">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsNextVisitModalOpen(true)}
+                disabled={savingEmr}
+                className="px-4 py-3 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white font-black text-sm rounded-2xl shadow-lg shadow-sky-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                <Calendar className="w-4 h-4" />
+                <span>บันทึก + นัดครั้งถัดไป</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCompleteAndSendToBilling()}
+                disabled={savingEmr}
+                className="px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-sm rounded-2xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-5 h-5" />
+                <span>ส่งไปห้องชำระเงิน</span>
+              </button>
+            </div>
             <span className="text-[11px] text-emerald-700 font-semibold">
               {currentUserRole === 'DENTIST'
-                ? '👉 พอกดแล้ว ระบบจะสร้างบิลส่งให้เคาน์เตอร์ชำระเงิน และพากลับหน้าคิวตรวจของคุณหมอ'
-                : '👉 พอกดแล้ว ระบบจะสร้างบิลและเปิดหน้าชำระเงินของคิวนี้ให้ทันที'}
+                ? '👉 กด "ส่งไปห้องชำระเงิน" หรือ "บันทึก + นัดครั้งถัดไป" เพื่อส่งคิวไปเคาน์เตอร์และกลับหน้าคิวหมอ'
+                : '👉 พอกดแล้ว ระบบจะสร้างบิลและส่งคิวไปห้องชำระเงินทันที'}
             </span>
           </div>
         </div>
@@ -1044,24 +1145,68 @@ export default function ClinicalExamEmrPage() {
               </summary>
               <form onSubmit={handleAddPrescription} className="space-y-2.5 pt-3">
                 <div className="grid grid-cols-3 gap-2">
-                  <div className="col-span-2">
-                    <select
-                      value={drugName}
-                      onChange={(e) => {
-                        setDrugName(e.target.value);
-                        if (e.target.value === 'Amoxicillin 500mg')
-                          setDosageInstructions('รับประทานครั้งละ 1 เม็ด หลังอาหาร เช้า-กลางวัน-เย็น (ทานติดต่อกันจนหมด)');
-                        if (e.target.value === 'Ibuprofen 400mg')
-                          setDosageInstructions('รับประทานครั้งละ 1 เม็ด หลังอาหารทันที เช้า-เย็น เมื่อมีอาการปวด');
-                        if (e.target.value === 'Paracetamol 500mg')
-                          setDosageInstructions('รับประทานครั้งละ 1-2 เม็ด ทุก 4-6 ชั่วโมง เมื่อมีอาการปวด');
-                      }}
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white"
-                    >
-                      <option value="Amoxicillin 500mg">Amoxicillin 500mg</option>
-                      <option value="Ibuprofen 400mg">Ibuprofen 400mg</option>
-                      <option value="Paracetamol 500mg">Paracetamol 500mg</option>
-                    </select>
+                  <div className="col-span-2 relative" ref={drugDropdownRef}>
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={drugName}
+                        onFocus={() => setIsDrugDropdownOpen(true)}
+                        onChange={(e) => {
+                          setDrugName(e.target.value);
+                          setIsDrugDropdownOpen(true);
+                        }}
+                        placeholder="พิมพ์ค้นหายา หรือระบุชื่อยา..."
+                        className="w-full pl-8 pr-7 py-1.5 border border-slate-300 rounded-lg bg-white text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      {drugName && (
+                        <button
+                          type="button"
+                          aria-label="ล้างชื่อยา"
+                          onClick={() => {
+                            setDrugName('');
+                            setIsDrugDropdownOpen(true);
+                          }}
+                          className="absolute right-2 top-2 text-slate-400 hover:text-slate-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {isDrugDropdownOpen && (
+                      <div className="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100">
+                        {drugOptions
+                          .filter((d) =>
+                            d.name.toLowerCase().includes(drugName.trim().toLowerCase())
+                          )
+                          .map((d) => (
+                            <button
+                              key={d.name}
+                              type="button"
+                              onClick={() => {
+                                setDrugName(d.name);
+                                if (d.defaultDosage) {
+                                  setDosageInstructions(d.defaultDosage);
+                                }
+                                setIsDrugDropdownOpen(false);
+                              }}
+                              className={`w-full px-3 py-2 text-left text-xs hover:bg-emerald-50 transition-colors flex items-center justify-between gap-2 ${
+                                drugName === d.name ? 'bg-emerald-50 font-bold text-emerald-900' : 'text-slate-700'
+                              }`}
+                            >
+                              <span className="truncate">{d.name}</span>
+                            </button>
+                          ))}
+                        {drugOptions.filter((d) =>
+                          d.name.toLowerCase().includes(drugName.trim().toLowerCase())
+                        ).length === 0 && (
+                          <div className="px-3 py-2.5 text-[11px] text-slate-500">
+                            ไม่พบในรายการมาตรฐาน (สามารถกดสั่งยาชื่อ &quot;{drugName.trim()}&quot; ได้เลย)
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div>
                     <input
@@ -1224,6 +1369,12 @@ export default function ClinicalExamEmrPage() {
           </div>
         </div>
       )}
+      <NextVisitModal
+        isOpen={isNextVisitModalOpen}
+        onClose={() => setIsNextVisitModalOpen(false)}
+        visit={visit}
+        onConfirmAndSendToBilling={handleCompleteAndSendToBilling}
+      />
     </div>
   );
 }
