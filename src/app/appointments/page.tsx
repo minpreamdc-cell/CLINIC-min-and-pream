@@ -28,6 +28,8 @@ export default function AppointmentsPage() {
   const [status, setStatus] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(20);
   const [loading, setLoading] = useState(true);
 
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -66,8 +68,30 @@ export default function AppointmentsPage() {
   };
 
   useEffect(() => {
+    setCurrentPage(1);
     fetchAppointments();
   }, [date, doctorId, status, search, sortOrder]);
+
+  const totalItems = appointments.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = totalItems === 0 ? 0 : (safePage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  const paginatedAppointments = appointments.slice(startIndex, endIndex);
+
+  const getPageNumbers = (): (number | 'ellipsis')[] => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages: (number | 'ellipsis')[] = [1];
+    if (safePage > 3) pages.push('ellipsis');
+    const start = Math.max(2, safePage - 1);
+    const end = Math.min(totalPages - 1, safePage + 1);
+    for (let p = start; p <= end; p++) pages.push(p);
+    if (safePage < totalPages - 2) pages.push('ellipsis');
+    pages.push(totalPages);
+    return pages;
+  };
 
   const handleStatusChange = async (id: string, newStatus: string) => {
     try {
@@ -270,7 +294,7 @@ export default function AppointmentsPage() {
                   </td>
                 </tr>
               ) : (
-                appointments.map((app) => (
+                paginatedAppointments.map((app) => (
                   <tr key={app.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="px-4 py-3 whitespace-nowrap font-medium text-slate-800">
                       <div>{formatThaiDate(app.date)}</div>
@@ -378,27 +402,35 @@ export default function AppointmentsPage() {
                           ยืนยัน
                         </button>
                       )}
-                      {app.status !== 'CANCELLED' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRescheduleTarget(app);
-                            setNewDate(app.date);
-                            setNewTime(app.startTime);
-                          }}
-                          className="px-2 py-1 text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg"
-                        >
-                          เลื่อนนัด
-                        </button>
+                      {!app.visit && app.status !== 'CANCELLED' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRescheduleTarget(app);
+                              setNewDate(app.date);
+                              setNewTime(app.startTime);
+                            }}
+                            className="px-2 py-1 text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg"
+                          >
+                            เลื่อนนัด
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCancelTarget(app)}
+                            className="px-2 py-1 text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg"
+                          >
+                            ยกเลิก
+                          </button>
+                        </>
                       )}
-                      {app.status !== 'CANCELLED' && (
-                        <button
-                          type="button"
-                          onClick={() => setCancelTarget(app)}
-                          className="px-2 py-1 text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg"
-                        >
-                          ยกเลิก
-                        </button>
+                      {app.visit && (
+                        <span className="text-[11px] text-slate-400">
+                          {app.visit.status === 'DONE' || app.visit.status === 'COMPLETED' ? 'เสร็จสิ้นแล้ว' : 'เข้าคิวแล้ว'}
+                        </span>
+                      )}
+                      {!app.visit && app.status === 'CANCELLED' && (
+                        <span className="text-[11px] text-slate-400">-</span>
                       )}
                     </td>
                   </tr>
@@ -406,6 +438,77 @@ export default function AppointmentsPage() {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="px-4 py-3 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-slate-600">
+            <span>
+              แสดง{' '}
+              <span className="font-bold text-slate-900">
+                {totalItems === 0 ? 0 : startIndex + 1} - {endIndex}
+              </span>{' '}
+              จากทั้งหมด <span className="font-bold text-slate-900">{totalItems}</span> รายการ
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500">แสดงผล:</span>
+              <select
+                aria-label="จำนวนแถวต่อหน้า"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="px-2 py-1 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              >
+                <option value={10}>10 แถว/หน้า</option>
+                <option value={20}>20 แถว/หน้า</option>
+                <option value={50}>50 แถว/หน้า</option>
+                <option value={100}>100 แถว/หน้า</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 flex-wrap">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              ก่อนหน้า
+            </button>
+
+            {getPageNumbers().map((item, idx) =>
+              item === 'ellipsis' ? (
+                <span key={`ellipsis-${idx}`} className="px-1.5 text-slate-400 select-none">
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setCurrentPage(item)}
+                  className={`min-w-[28px] px-2 py-1 rounded-lg font-bold border transition-colors ${
+                    safePage === item
+                      ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  {item}
+                </button>
+              )
+            )}
+
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              ถัดไป
+            </button>
+          </div>
         </div>
       </div>
 
