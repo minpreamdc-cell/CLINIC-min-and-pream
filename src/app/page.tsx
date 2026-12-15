@@ -78,6 +78,7 @@ export default function TodayQueueCalendarPage() {
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
   const [activeCardMenuId, setActiveCardMenuId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [sendExamVisit, setSendExamVisit] = useState<any | null>(null);
   const [pendingDropMove, setPendingDropMove] = useState<{
     app: any;
@@ -571,6 +572,22 @@ export default function TodayQueueCalendarPage() {
         </div>
       )}
 
+      {successNotice && (
+        <div className="bg-emerald-50 border border-emerald-300 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-900 flex items-center justify-between gap-3 shadow-sm">
+          <span className="flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{successNotice}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSuccessNotice(null)}
+            className="text-[11px] underline text-emerald-700 hover:text-emerald-900 shrink-0"
+          >
+            ปิด
+          </button>
+        </div>
+      )}
+
       {/* Real-time Queue Board: 4 Stage Panels */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {/* 1. Waiting for Exam (รอตรวจ) */}
@@ -618,6 +635,11 @@ export default function TodayQueueCalendarPage() {
                           </p>
                           <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                             <p className="text-[10px] text-slate-400">DN: {v.patient.dn}</p>
+                            {!v.appointmentId && (
+                              <span className="px-1.5 py-0 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-bold">
+                                Walk-in
+                              </span>
+                            )}
                             {renderLineBadge(v.patient?.lineUserId)}
                           </div>
                         </div>
@@ -714,6 +736,14 @@ export default function TodayQueueCalendarPage() {
                         </button>
                         <button
                           type="button"
+                          onClick={() => handleUpdateVisitStatus(v.id, 'CANCELLED')}
+                          title="ยกเลิกคิวรอตรวจนี้"
+                          className="px-2 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-all"
+                        >
+                          ยกเลิกคิว
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setSendExamVisit(v)}
                           className="px-2.5 py-1 text-[11px] font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg shadow-sm transition-all"
                         >
@@ -769,7 +799,15 @@ export default function TodayQueueCalendarPage() {
                       <span className="text-[11px] text-slate-500">
                         {v.doctor.nickname || v.doctor.fullName}
                       </span>
-                      <div className="flex gap-1.5">
+                      <div className="flex gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateVisitStatus(v.id, 'WAITING_EXAM')}
+                          title="ยกเลิกการส่งตรวจและดึงกลับไปรอตรวจ"
+                          className="px-2 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors"
+                        >
+                          ยกเลิกส่งตรวจ
+                        </button>
                         <Link
                           href={`/emr/${v.id}`}
                           className="px-2.5 py-1 text-[11px] font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg"
@@ -1495,12 +1533,24 @@ export default function TodayQueueCalendarPage() {
                                       )}
 
                                       {visit && visitStatus === 'IN_EXAM' && (
-                                        <Link
-                                          href={`/emr/${visit.id}`}
-                                          className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold shadow-sm"
-                                        >
-                                          เปิดหน้าตรวจ EMR
-                                        </Link>
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleUpdateVisitStatus(visit.id, 'WAITING_EXAM')
+                                            }
+                                            title="ยกเลิกการส่งตรวจและดึงกลับมารอตรวจ"
+                                            className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold"
+                                          >
+                                            ยกเลิกการส่งตรวจ
+                                          </button>
+                                          <Link
+                                            href={`/emr/${visit.id}`}
+                                            className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold shadow-sm"
+                                          >
+                                            เปิดหน้าตรวจ EMR
+                                          </Link>
+                                        </>
                                       )}
                                     </div>
                                   </div>
@@ -1554,6 +1604,20 @@ export default function TodayQueueCalendarPage() {
                                           >
                                             <CheckCircle className="w-3 h-3" />
                                             <span>ยืนยันนัด</span>
+                                          </button>
+                                        )}
+                                        {visit && visitStatus === 'WAITING_EXAM' && (
+                                          <button
+                                            type="button"
+                                            onClick={async (e) => {
+                                              e.stopPropagation();
+                                              await handleUpdateVisitStatus(visit.id, 'CANCELLED');
+                                              setActiveCardMenuId(null);
+                                            }}
+                                            className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-[10px] font-bold flex items-center gap-1"
+                                          >
+                                            <XCircle className="w-3 h-3" />
+                                            <span>ยกเลิกคิวรอตรวจ</span>
                                           </button>
                                         )}
                                         {!visit && (
@@ -1706,7 +1770,20 @@ export default function TodayQueueCalendarPage() {
       <WalkInModal
         isOpen={isWalkInModalOpen}
         onClose={() => setIsWalkInModalOpen(false)}
-        onSuccess={fetchData}
+        onSuccess={(createdVisit) => {
+          const today = getLocalDateStr();
+          if (rangeMode) setRangeMode(false);
+          if (selectedDate !== today) setSelectedDate(today);
+          if (createdVisit?.queueNumber) {
+            setSuccessNotice(
+              `ออกบัตรคิว Walk-in สำเร็จ: คิวที่ #${createdVisit.queueNumber} — ${formatPatientFullName(
+                createdVisit.patient,
+                false
+              )} (แสดงอยู่ในช่อง "1. รอตรวจ (Waiting)" ด้านบนแล้ว)`
+            );
+          }
+          fetchData();
+        }}
         doctors={doctors}
         rooms={rooms}
       />

@@ -8,7 +8,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { appointmentId, patientId, doctorId, roomId, notes } = body;
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Bangkok',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
     const defaultBranch = await prisma.branch.findFirst({ where: { isDefault: true } });
     const branchId = defaultBranch?.id || (await prisma.branch.findFirst())?.id;
     if (!branchId) {
@@ -42,11 +47,13 @@ export async function POST(req: NextRequest) {
           throw new Error('ไม่พบนัดหมายที่ต้องการเช็กอิน');
         }
 
-        // Get count of today's visits to assign next queue number
-        const countToday = await tx.visit.count({
+        // Get max queueNumber of today's visits to avoid unique visitNumber collision
+        const latestToday = await tx.visit.findFirst({
           where: { visitDate: todayStr },
+          orderBy: { queueNumber: 'desc' },
+          select: { queueNumber: true },
         });
-        const queueNumber = countToday + 1;
+        const queueNumber = (latestToday?.queueNumber || 0) + 1;
         const dateCode = todayStr.replace(/-/g, '');
         const visitNumber = `VN-${dateCode}-${String(queueNumber).padStart(3, '0')}`;
 
@@ -87,10 +94,12 @@ export async function POST(req: NextRequest) {
         throw new Error('สำหรับ Walk-in กรุณาระบุคนไข้ แพทย์ และห้องตรวจ');
       }
 
-      const countToday = await tx.visit.count({
+      const latestToday = await tx.visit.findFirst({
         where: { visitDate: todayStr },
+        orderBy: { queueNumber: 'desc' },
+        select: { queueNumber: true },
       });
-      const queueNumber = countToday + 1;
+      const queueNumber = (latestToday?.queueNumber || 0) + 1;
       const dateCode = todayStr.replace(/-/g, '');
       const visitNumber = `VN-${dateCode}-${String(queueNumber).padStart(3, '0')}`;
 

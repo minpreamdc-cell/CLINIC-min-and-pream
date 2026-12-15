@@ -16,7 +16,7 @@ import {
   Stethoscope,
   RefreshCw,
 } from 'lucide-react';
-import { formatThaiDate, formatCurrency, formatPatientFullName } from '@/lib/utils';
+import { formatThaiDate, formatCurrency, formatPatientFullName, formatRoomDisplayName } from '@/lib/utils';
 import LineStatusBadge from '@/components/LineStatusBadge';
 
 interface DoctorScheduleViewProps {
@@ -137,16 +137,25 @@ export default function DoctorScheduleView({
     .filter((a) => !selectedDoctorId || a.doctorId === selectedDoctorId)
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
 
-  // Determine rooms assigned to this doctor today (from roomDoctors or defaultRoomId or active visits)
+  // Determine the room(s) assigned to this doctor today (prioritize daily room assignment, fallback to defaultRoomId)
   const myRooms = rooms.filter((r) => {
     if (!selectedDoctorId) return true;
     const assignedDocId = roomDoctors[r.id];
-    const hasMyVisit = queueVisits.some((v) => v.roomId === r.id && v.doctorId === selectedDoctorId);
-    const hasMyAppt = myAppointments.some((a) => a.roomId === r.id);
-    return assignedDocId === selectedDoctorId || activeDoctor?.defaultRoomId === r.id || hasMyVisit || hasMyAppt;
+    const hasAssignedInRoomDoctors = Object.values(roomDoctors).includes(selectedDoctorId);
+    const hasActiveVisitInRoom = queueVisits.some(
+      (v) =>
+        v.roomId === r.id &&
+        v.doctorId === selectedDoctorId &&
+        (v.status === 'WAITING_EXAM' || v.status === 'IN_EXAM')
+    );
+
+    if (hasAssignedInRoomDoctors) {
+      return assignedDocId === selectedDoctorId || hasActiveVisitInRoom;
+    }
+    return activeDoctor?.defaultRoomId === r.id || hasActiveVisitInRoom;
   });
 
-  const displayRooms = myRooms.length > 0 ? myRooms : rooms;
+  const displayRooms = myRooms.length > 0 ? myRooms : rooms.slice(0, 1);
 
   const shiftDate = (days: number) => {
     const d = new Date(selectedDate + 'T00:00:00');
@@ -482,7 +491,11 @@ export default function DoctorScheduleView({
 
         {/* RIGHT COLUMN: ห้องตรวจ & คิวรอตรวจ */}
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div
+            className={`grid gap-4 ${
+              displayRooms.length === 1 ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
+            }`}
+          >
             {displayRooms.map((room) => {
               const roomVisits = queueVisits.filter(
                 (v) =>
@@ -509,7 +522,7 @@ export default function DoctorScheduleView({
                   <div className="px-4 py-3 bg-[#1e5c45] text-white space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-extrabold">
-                        {room.name} · รักษา {inExamList.length} · รอ {waitingList.length}
+                        {formatRoomDisplayName(room.name, activeDoctor)} · รักษา {inExamList.length} · รอ {waitingList.length}
                       </h3>
                       {(maxDelay > 0 || maxWait > 0) && (
                         <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold inline-flex items-center gap-1 shadow-sm">
