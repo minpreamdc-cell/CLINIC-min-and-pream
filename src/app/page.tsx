@@ -29,6 +29,7 @@ import WalkInModal from '@/components/WalkInModal';
 import NewPatientModal from '@/components/NewPatientModal';
 import RescheduleModal from '@/components/RescheduleModal';
 import DoctorScheduleView from '@/components/DoctorScheduleView';
+import PatientSearchModal from '@/components/PatientSearchModal';
 
 function getLocalDateStr(): string {
   const now = new Date();
@@ -101,6 +102,7 @@ export default function TodayQueueCalendarPage() {
   const [isAppModalOpen, setIsAppModalOpen] = useState(false);
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
   const [isPatientModalOpen, setIsPatientModalOpen] = useState(false);
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [rescheduleTarget, setRescheduleTarget] = useState<{
     appointment?: any;
     visit?: any;
@@ -485,13 +487,14 @@ export default function TodayQueueCalendarPage() {
             <Tv className="w-4 h-4 text-indigo-600" />
             <span>เปิดจอ TV เรียกคิว</span>
           </Link>
-          <Link
-            href="/patients"
+          <button
+            type="button"
+            onClick={() => setIsSearchModalOpen(true)}
             className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors flex items-center gap-1.5"
           >
             <Search className="w-4 h-4 text-slate-500" />
             <span>ค้นหาคนไข้</span>
-          </Link>
+          </button>
           <button
             type="button"
             onClick={() => setIsPatientModalOpen(true)}
@@ -1499,6 +1502,16 @@ export default function TodayQueueCalendarPage() {
         visit={rescheduleTarget?.visit}
         doctors={doctors}
         rooms={rooms}
+      />
+
+      <PatientSearchModal
+        isOpen={isSearchModalOpen}
+        onClose={() => setIsSearchModalOpen(false)}
+        onBookAppointment={() => {
+          setIsSearchModalOpen(false);
+          setModalPreFill({ date: selectedDate, time: '10:00' });
+          setIsAppModalOpen(true);
+        }}
       />
     </div>
   );

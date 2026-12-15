@@ -126,11 +126,7 @@ export default function NewAppointmentModal({
   };
 
   const handleTypeSelect = (selectedTypeId: string) => {
-    setTypeId(selectedTypeId);
-    const foundType = appointmentTypes.find((t) => t.id === selectedTypeId);
-    if (foundType?.defaultDurationMinutes) {
-      setDurationMinutes(foundType.defaultDurationMinutes);
-    }
+    setTypeId((prev) => (prev === selectedTypeId ? '' : selectedTypeId));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -473,32 +469,9 @@ export default function NewAppointmentModal({
                   </div>
                 </div>
               </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">ระยะเวลานัดหมาย</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {DURATION_OPTIONS.map((opt) => {
-                    const active = durationMinutes === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setDurationMinutes(opt.value)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                          active
-                            ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
-                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
 
-            {/* Card 4: Appointment Type Chips & Notes */}
+            {/* Card 4: Appointment Type Chips, Duration & Notes */}
             <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3 flex-1">
               <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
                 <span className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
@@ -528,6 +501,45 @@ export default function NewAppointmentModal({
                     </button>
                   );
                 })}
+              </div>
+
+              <div className="pt-1 border-t border-slate-100">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">ระยะเวลานัดหมาย</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {DURATION_OPTIONS.map((opt) => {
+                    const active = durationMinutes === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setDurationMinutes(opt.value)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                          active
+                            ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-[11px] font-semibold text-slate-500">หรือระบุเวลาเอง:</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={360}
+                    step={5}
+                    value={durationMinutes}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (!Number.isNaN(val)) setDurationMinutes(Math.max(1, val));
+                    }}
+                    className="w-20 px-2.5 py-1 text-xs font-mono font-bold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  />
+                  <span className="text-[11px] font-semibold text-slate-600">นาที</span>
+                </div>
               </div>
 
               <div className="pt-1">
