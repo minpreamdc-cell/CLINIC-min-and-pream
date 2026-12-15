@@ -173,6 +173,18 @@ export default function ClinicalExamEmrPage() {
   const [printAllLabelsModal, setPrintAllLabelsModal] = useState(false);
 
   const [savingEmr, setSavingEmr] = useState(false);
+  const [currentUserRole, setCurrentUserRole] = useState<string>('');
+
+  useEffect(() => {
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.user?.role) {
+          setCurrentUserRole(data.user.role);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const fetchEmrData = async (showLoader: boolean = false) => {
     if (showLoader === true) setLoading(true);
@@ -442,7 +454,11 @@ export default function ClinicalExamEmrPage() {
         body: JSON.stringify({ status: 'WAITING_PAYMENT' }),
       });
 
-      router.push(`/billing?visitId=${visitId}`);
+      if (currentUserRole === 'DENTIST') {
+        router.push('/');
+      } else {
+        router.push(`/billing?visitId=${visitId}`);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -523,10 +539,16 @@ export default function ClinicalExamEmrPage() {
               className="px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-sm rounded-2xl shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2"
             >
               <CheckCircle2 className="w-5 h-5" />
-              <span>✅ ตรวจเสร็จสิ้น → ส่งไปหน้าชำระเงิน & ออกใบเสร็จทันที</span>
+              <span>
+                {currentUserRole === 'DENTIST'
+                  ? '✅ ตรวจเสร็จสิ้น → ส่งไปห้องชำระเงิน'
+                  : '✅ ตรวจเสร็จสิ้น → ส่งไปหน้าชำระเงิน & ออกใบเสร็จทันที'}
+              </span>
             </button>
             <span className="text-[11px] text-emerald-700 font-semibold">
-              👉 พอกดแล้ว ระบบจะสร้างบิลและเปิดหน้าชำระเงินของคิวนี้ให้ทันที
+              {currentUserRole === 'DENTIST'
+                ? '👉 พอกดแล้ว ระบบจะสร้างบิลส่งให้เคาน์เตอร์ชำระเงิน และพากลับหน้าคิวตรวจของคุณหมอ'
+                : '👉 พอกดแล้ว ระบบจะสร้างบิลและเปิดหน้าชำระเงินของคิวนี้ให้ทันที'}
             </span>
           </div>
         </div>
