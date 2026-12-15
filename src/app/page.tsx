@@ -1012,7 +1012,7 @@ export default function TodayQueueCalendarPage() {
                 เช็กอินแล้ว (รอเรียกเข้าห้อง)
               </span>
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-                <span className="w-3 h-3 rounded-md bg-teal-500 inline-block"></span>
+                <span className="w-3 h-3 rounded-md bg-indigo-600 inline-block"></span>
                 กำลังตรวจรักษาในห้อง
               </span>
               <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
@@ -1239,8 +1239,8 @@ export default function TodayQueueCalendarPage() {
                             badgeBg = 'bg-amber-100 text-amber-900 border-amber-300';
                             statusText = `รอเรียกตรวจ (คิว #${visit.queueNumber})`;
                           } else if (visitStatus === 'IN_EXAM') {
-                            cardBg = 'bg-teal-50/95 border-teal-600';
-                            badgeBg = 'bg-teal-100 text-teal-900 border-teal-300';
+                            cardBg = 'bg-indigo-50/95 border-indigo-600';
+                            badgeBg = 'bg-indigo-600 text-white border-indigo-700';
                             statusText = `กำลังตรวจรักษา (คิว #${visit.queueNumber})`;
                           } else if (
                             visitStatus === 'WAITING_PAYMENT' ||
@@ -1497,7 +1497,7 @@ export default function TodayQueueCalendarPage() {
                                       {visit && visitStatus === 'IN_EXAM' && (
                                         <Link
                                           href={`/emr/${visit.id}`}
-                                          className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold shadow-sm"
+                                          className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold shadow-sm"
                                         >
                                           เปิดหน้าตรวจ EMR
                                         </Link>
