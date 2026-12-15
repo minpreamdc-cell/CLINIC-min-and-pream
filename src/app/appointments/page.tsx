@@ -27,6 +27,7 @@ export default function AppointmentsPage() {
   const [doctorId, setDoctorId] = useState<string>('all');
   const [status, setStatus] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [loading, setLoading] = useState(true);
 
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
@@ -49,6 +50,7 @@ export default function AppointmentsPage() {
       if (doctorId && doctorId !== 'all') query.set('doctorId', doctorId);
       if (status && status !== 'all') query.set('status', status);
       if (search) query.set('search', search);
+      query.set('sort', sortOrder);
 
       const res = await fetch(`/api/appointments?${query.toString()}`);
       const data = await res.json();
@@ -65,7 +67,7 @@ export default function AppointmentsPage() {
 
   useEffect(() => {
     fetchAppointments();
-  }, [date, doctorId, status, search]);
+  }, [date, doctorId, status, search, sortOrder]);
 
   const handleStatusChange = async (id: string, newStatus: string) => {
     try {
@@ -165,7 +167,7 @@ export default function AppointmentsPage() {
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-100">
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-1">
               ค้นหาชื่อ, DN หรือเบอร์โทร
@@ -218,8 +220,21 @@ export default function AppointmentsPage() {
               <option value="all">ทุกสถานะ</option>
               <option value="BOOKED">นัดแล้ว (จองแล้ว)</option>
               <option value="CONFIRMED">ยืนยันแล้ว</option>
+              <option value="RESCHEDULE_REQUESTED">ขอเลื่อนนัดผ่าน LINE</option>
               <option value="NO_SHOW">ไม่มาตามนัด</option>
               <option value="CANCELLED">ยกเลิก</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">เรียงตามวันที่</label>
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as 'desc' | 'asc')}
+              className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white"
+            >
+              <option value="desc">วันที่ล่าสุดก่อน</option>
+              <option value="asc">วันที่เก่าสุดก่อน</option>
             </select>
           </div>
         </div>
@@ -299,6 +314,8 @@ export default function AppointmentsPage() {
                             ? 'bg-emerald-100 text-emerald-800'
                             : app.status === 'BOOKED'
                             ? 'bg-sky-100 text-sky-800'
+                            : app.status === 'RESCHEDULE_REQUESTED'
+                            ? 'bg-fuchsia-100 text-fuchsia-800'
                             : app.status === 'NO_SHOW'
                             ? 'bg-amber-100 text-amber-800'
                             : 'bg-rose-100 text-rose-800'
@@ -308,6 +325,8 @@ export default function AppointmentsPage() {
                           ? 'ยืนยันแล้ว'
                           : app.status === 'BOOKED'
                           ? 'นัดแล้ว'
+                          : app.status === 'RESCHEDULE_REQUESTED'
+                          ? 'ขอเลื่อนนัดผ่าน LINE'
                           : app.status === 'NO_SHOW'
                           ? 'ไม่มาตามนัด'
                           : 'ยกเลิก'}
@@ -315,8 +334,26 @@ export default function AppointmentsPage() {
                     </td>
                     <td className="px-4 py-3 text-center whitespace-nowrap">
                       {app.visit ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800">
-                          คิวที่ {app.visit.queueNumber} ({app.visit.status === 'WAITING_EXAM' ? 'รอตรวจ' : app.visit.status === 'IN_EXAM' ? 'กำลังตรวจ' : app.visit.status === 'WAITING_PAYMENT' ? 'รอชำระ' : 'เสร็จสิ้น'})
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            app.visit.status === 'WAITING_EXAM'
+                              ? 'bg-amber-100 text-amber-800'
+                              : app.visit.status === 'IN_EXAM'
+                              ? 'bg-sky-100 text-sky-800'
+                              : app.visit.status === 'WAITING_PAYMENT'
+                              ? 'bg-orange-100 text-orange-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          คิวที่ {app.visit.queueNumber} (
+                          {app.visit.status === 'WAITING_EXAM'
+                            ? 'รอตรวจ'
+                            : app.visit.status === 'IN_EXAM'
+                            ? 'กำลังตรวจ'
+                            : app.visit.status === 'WAITING_PAYMENT'
+                            ? 'รอชำระเงิน'
+                            : 'คิดเงินแล้ว / เสร็จสิ้น'}
+                          )
                         </span>
                       ) : (
                         <span className="text-slate-400 text-[10px]">ยังไม่เช็กอิน</span>

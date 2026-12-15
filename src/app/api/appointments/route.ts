@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
     const roomId = searchParams.get('roomId');
     const status = searchParams.get('status');
     const search = searchParams.get('search');
+    const sort = searchParams.get('sort');
 
     const where: any = {};
 
@@ -59,6 +60,9 @@ export async function GET(req: NextRequest) {
 
     const targetDateForRooms = date || startDate || new Date().toISOString().split('T')[0];
 
+    const dateOrder: 'asc' | 'desc' =
+      sort === 'asc' ? 'asc' : sort === 'desc' ? 'desc' : date || startDate ? 'asc' : 'desc';
+
     const [appointments, doctors, rooms, appointmentTypes, blockedSlots, dailyRoomSetting] = await Promise.all([
       prisma.appointment.findMany({
         where,
@@ -69,7 +73,7 @@ export async function GET(req: NextRequest) {
           type: true,
           visit: true,
         },
-        orderBy: [{ startTime: 'asc' }],
+        orderBy: [{ date: dateOrder }, { startTime: 'asc' }],
       }),
       prisma.doctor.findMany({
         where: { isActive: true },
