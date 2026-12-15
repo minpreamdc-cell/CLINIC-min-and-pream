@@ -42,6 +42,15 @@ function toYmd(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+function getBangkokTodayStr(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 export default function ClinicCalendarModal({
   isOpen,
   selectedDate,
@@ -103,6 +112,8 @@ export default function ClinicCalendarModal({
 
   if (!isOpen) return null;
 
+  const todayStr = getBangkokTodayStr();
+  const isSelectedPast = selectedDate < todayStr;
   const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const cells: (number | null)[] = [
@@ -157,7 +168,7 @@ export default function ClinicCalendarModal({
         <div className="flex-1 min-h-0 overflow-hidden grid grid-cols-1 md:grid-cols-12">
           {/* Left: Monthly Calendar */}
           <div className="md:col-span-6 p-4 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/40 overflow-y-auto overscroll-contain">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between mb-2">
               <button
                 type="button"
                 onClick={handlePrevMonth}
@@ -174,6 +185,24 @@ export default function ClinicCalendarModal({
                 className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700"
               >
                 <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mb-3 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px]">
+              <span className="font-bold text-amber-900">
+                วันปัจจุบัน: {formatThaiDate(todayStr)}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const t = parseDateParts(todayStr);
+                  setViewYear(t.year);
+                  setViewMonth(t.month);
+                  onSelectDate(todayStr);
+                }}
+                className="px-2 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] transition-colors shrink-0"
+              >
+                ไปวันนี้
               </button>
             </div>
 
@@ -198,32 +227,51 @@ export default function ClinicCalendarModal({
                 const dateStr = toYmd(viewYear, viewMonth, day);
                 const count = countsByDate[dateStr] || 0;
                 const isSelected = dateStr === selectedDate;
+                const isToday = dateStr === todayStr;
+                const isPast = dateStr < todayStr;
                 return (
                   <button
                     key={dateStr}
                     type="button"
                     onClick={() => onSelectDate(dateStr)}
-                    className={`h-12 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all ${
+                    className={`h-12 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all relative ${
                       isSelected
                         ? 'bg-sky-600 text-white border-sky-600 shadow-sm ring-2 ring-sky-200'
+                        : isToday
+                        ? 'bg-amber-50 text-amber-950 border-amber-400 ring-2 ring-amber-200 hover:bg-amber-100/70'
+                        : isPast
+                        ? 'bg-slate-50/70 text-slate-400 border-slate-200/60 hover:bg-slate-100/70'
                         : count > 0
                         ? 'bg-white text-slate-800 border-sky-200 hover:border-sky-400 hover:bg-sky-50/50'
                         : 'bg-white text-slate-600 border-slate-200/80 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
+                    {isToday && (
+                      <span
+                        className={`absolute -top-1.5 px-1 rounded text-[8px] font-extrabold leading-tight ${
+                          isSelected ? 'bg-amber-400 text-slate-950' : 'bg-amber-500 text-white'
+                        }`}
+                      >
+                        วันนี้
+                      </span>
+                    )}
                     <span className="text-xs font-extrabold leading-none">{day}</span>
                     {count > 0 ? (
                       <span
                         className={`text-[9px] font-bold px-1.5 rounded-full leading-tight ${
                           isSelected
                             ? 'bg-white/20 text-white'
+                            : isPast
+                            ? 'bg-slate-200/80 text-slate-500'
                             : 'bg-teal-100 text-teal-800'
                         }`}
                       >
                         {count} นัด
                       </span>
                     ) : (
-                      <span className="text-[9px] text-slate-300 leading-tight">ว่าง</span>
+                      <span className={`text-[9px] leading-tight ${isSelected ? 'text-sky-100' : 'text-slate-300'}`}>
+                        {isPast ? '-' : 'ว่าง'}
+                      </span>
                     )}
                   </button>
                 );
@@ -235,8 +283,18 @@ export default function ClinicCalendarModal({
           <div className="md:col-span-6 p-4 flex flex-col min-h-0 bg-white">
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 shrink-0">
               <div>
-                <h4 className="text-xs font-extrabold text-slate-900">
-                  ตารางนัดหมายคลินิก: {formatThaiDate(selectedDate)}
+                <h4 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                  <span>ตารางนัดหมายคลินิก: {formatThaiDate(selectedDate)}</span>
+                  {selectedDate === todayStr && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                      วันนี้
+                    </span>
+                  )}
+                  {isSelectedPast && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">
+                      ผ่านมาแล้ว
+                    </span>
+                  )}
                 </h4>
                 <p className="text-[11px] text-slate-500">
                   {loading
@@ -244,14 +302,16 @@ export default function ClinicCalendarModal({
                     : `มีทั้งหมด ${selectedDayAppointments.length} นัดหมายในวันนี้`}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>ใช้วันนี้</span>
-              </button>
+              {!isSelectedPast && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>ใช้วันนี้</span>
+                </button>
+              )}
             </div>
 
             <div className="flex-1 overflow-y-auto overscroll-contain mt-3 space-y-2 pr-1">
@@ -311,7 +371,7 @@ export default function ClinicCalendarModal({
                           ? 'ขอเลื่อนนัด'
                           : 'นัดแล้ว'}
                       </span>
-                      {onSelectTime && app.endTime && (
+                      {!isSelectedPast && onSelectTime && app.endTime && (
                         <button
                           type="button"
                           onClick={() => {

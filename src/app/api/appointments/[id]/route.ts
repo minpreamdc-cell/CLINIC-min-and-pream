@@ -46,7 +46,19 @@ export async function PATCH(
   try {
     const user = await getCurrentUser();
     const body = await req.json();
-    const { action, status, cancelReason, date, startTime, durationMinutes, doctorId, roomId, notes } = body;
+    const {
+      action,
+      status,
+      cancelReason,
+      date,
+      startTime,
+      durationMinutes,
+      doctorId,
+      roomId,
+      notes,
+      typeId,
+      typeName,
+    } = body;
 
     const existing = await prisma.appointment.findUnique({
       where: { id: params.id },
@@ -57,8 +69,18 @@ export async function PATCH(
       return NextResponse.json({ error: 'ไม่พบนัดหมาย' }, { status: 404 });
     }
 
-    // 1. Reschedule action
-    if (action === 'RESCHEDULE' || date || startTime) {
+    let resolvedTypeName = typeName;
+    if (typeId !== undefined && typeId !== existing.typeId && !resolvedTypeName) {
+      if (typeId) {
+        const typeObj = await prisma.appointmentType.findUnique({ where: { id: typeId } });
+        if (typeObj) resolvedTypeName = typeObj.name;
+      } else {
+        resolvedTypeName = null;
+      }
+    }
+
+    // 1. Reschedule or edit date/time/room/doctor/duration
+    if (action === 'RESCHEDULE' || date || startTime || durationMinutes || doctorId || roomId) {
       const targetDate = date || existing.date;
       const targetStart = startTime || existing.startTime;
       const targetDuration = durationMinutes ? Number(durationMinutes) : existing.durationMinutes;
@@ -97,15 +119,8 @@ export async function PATCH(
         }
       }
 
-      const isDateTimeChanged =
-        targetDate !== existing.date ||
-        targetStart !== existing.startTime ||
-        targetDoctorId !== existing.doctorId ||
-        targetRoomId !== existing.roomId;
-
-      // If rescheduling an un-checked-in appointment to another date/time/room/doctor,
-      // keep the original slot marked as RESCHEDULED so the doctor knows it was moved.
-      if (!existing.visit && isDateTimeChanged) {
+      // Only keep a RESCHEDULED marker on the original day when moving to a DIFFERENT date
+      if (!existing.visit && targetDate !== existing.date) {
         const formatShortDate = (d: string) => {
           const parts = d.split('-');
           return parts.length === 3 ? `${parts[2]}/${parts[1]}/${Number(parts[0]) + 543}` : d;
@@ -125,13 +140,13 @@ export async function PATCH(
             patientId: existing.patientId,
             doctorId: targetDoctorId,
             roomId: targetRoomId,
-            typeId: existing.typeId,
-            typeName: existing.typeName,
+            typeId: typeId !== undefined ? typeId || null : existing.typeId,
+            typeName: resolvedTypeName !== undefined ? resolvedTypeName : existing.typeName,
             date: targetDate,
             startTime: targetStart,
             endTime: targetEnd,
             durationMinutes: targetDuration,
-            status: existing.status === 'CONFIRMED' ? 'CONFIRMED' : 'BOOKED',
+            status: status || (existing.status === 'CONFIRMED' ? 'CONFIRMED' : 'BOOKED'),
             notes: notes !== undefined ? notes : existing.notes,
             createdBy: user?.fullName || 'เจ้าหน้าที่เคาน์เตอร์',
           },
@@ -150,6 +165,9 @@ export async function PATCH(
           durationMinutes: targetDuration,
           doctorId: targetDoctorId,
           roomId: targetRoomId,
+          typeId: typeId !== undefined ? typeId || null : existing.typeId,
+          typeName: resolvedTypeName !== undefined ? resolvedTypeName : existing.typeName,
+          status: status || existing.status,
           notes: notes !== undefined ? notes : existing.notes,
           updatedBy: user?.fullName || 'เจ้าหน้าที่เคาน์เตอร์',
         },
@@ -184,6 +202,10 @@ export async function PATCH(
 
     if (notes !== undefined) {
       updateData.notes = notes;
+    }
+    if (typeId !== undefined) {
+      updateData.typeId = typeId || null;
+      updateData.typeName = resolvedTypeName ?? null;
     }
 
     const updated = await prisma.appointment.update({

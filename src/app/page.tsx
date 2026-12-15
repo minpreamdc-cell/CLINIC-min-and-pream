@@ -22,6 +22,9 @@ import {
   ArrowDown,
   CalendarClock,
   Timer,
+  Pencil,
+  GripVertical,
+  XCircle,
 } from 'lucide-react';
 import { formatThaiDate, formatCurrency, formatPatientFullName, formatRoomDisplayName } from '@/lib/utils';
 import NewAppointmentModal from '@/components/NewAppointmentModal';
@@ -70,6 +73,10 @@ export default function TodayQueueCalendarPage() {
   const [slotStepMinutes, setSlotStepMinutes] = useState<10 | 15 | 30>(30);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [draggingApp, setDraggingApp] = useState<any | null>(null);
+  const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
+  const [activeCardMenuId, setActiveCardMenuId] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<{ username: string; fullName: string; role: string } | null>(null);
   const [forceFullClinicView, setForceFullClinicView] = useState(false);
 
@@ -970,6 +977,22 @@ export default function TodayQueueCalendarPage() {
             </div>
           </div>
 
+          {actionNotice && (
+            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                {actionNotice}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActionNotice(null)}
+                className="text-[11px] underline text-rose-600 hover:text-rose-800 shrink-0"
+              >
+                ปิด
+              </button>
+            </div>
+          )}
+
           {/* Color Legend Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70 text-[11px]">
             <div className="flex flex-wrap items-center gap-4">
@@ -1234,11 +1257,49 @@ export default function TodayQueueCalendarPage() {
                             visit && visitStatus === 'WAITING_EXAM'
                               ? getWaitingMinutes(visit.checkInTime)
                               : 0;
+                          const canDragMove =
+                            (!visit || visitStatus === 'WAITING_EXAM') &&
+                            app.status !== 'RESCHEDULED' &&
+                            app.status !== 'CANCELLED' &&
+                            app.status !== 'NO_SHOW';
+                          const canEditCard =
+                            app.status !== 'RESCHEDULED' &&
+                            app.status !== 'CANCELLED' &&
+                            app.status !== 'NO_SHOW';
+                          const isMenuOpen = activeCardMenuId === app.id;
 
                           return (
                             <div
                               key={col.id}
-                              className={`p-2 min-h-[60px] border-l-4 transition-all ${cardBg}`}
+                              draggable={isStartOfApp && canDragMove}
+                              onDragStart={(e) => {
+                                if (!isStartOfApp || !canDragMove) return;
+                                setDraggingApp(app);
+                                e.dataTransfer.effectAllowed = 'move';
+                                e.dataTransfer.setData('text/plain', app.id);
+                              }}
+                              onDragEnd={() => {
+                                setDraggingApp(null);
+                                setDragOverSlot(null);
+                              }}
+                              onClick={(e) => {
+                                if (!isStartOfApp || !canEditCard) return;
+                                const targetEl = e.target as HTMLElement;
+                                if (targetEl.closest('a, button')) return;
+                                setActiveCardMenuId((prev) => (prev === app.id ? null : app.id));
+                              }}
+                              title={
+                                isStartOfApp && canDragMove
+                                  ? 'คลิกเพื่อเปิดปุ่มแก้ไข หรือลากไปวางในเวลาอื่นได้เลย'
+                                  : isStartOfApp && canEditCard
+                                  ? 'คลิกเพื่อเปิดปุ่มแก้ไขนัดหมาย'
+                                  : undefined
+                              }
+                              className={`p-2 min-h-[60px] border-l-4 transition-all ${cardBg} ${
+                                isStartOfApp && canEditCard ? 'cursor-pointer' : ''
+                              } ${draggingApp?.id === app.id ? 'opacity-50 ring-2 ring-sky-400' : ''} ${
+                                isMenuOpen ? 'ring-2 ring-sky-500 shadow-md' : ''
+                              }`}
                             >
                               {isStartOfApp ? (
                                 <div className="space-y-2">
@@ -1246,6 +1307,14 @@ export default function TodayQueueCalendarPage() {
                                   <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div className="min-w-0 flex-1">
                                       <div className="flex flex-wrap items-center gap-1.5">
+                                        {canDragMove && (
+                                          <span
+                                            className="text-slate-400 hover:text-sky-600 cursor-grab active:cursor-grabbing shrink-0"
+                                            title="ลากการ์ดนี้ไปวางเวลาอื่นได้"
+                                          >
+                                            <GripVertical className="w-3.5 h-3.5" />
+                                          </span>
+                                        )}
                                         <Link
                                           href={`/patients/${app.patientId}`}
                                           className="text-xs sm:text-sm font-extrabold text-slate-900 hover:text-sky-700 hover:underline truncate"
@@ -1423,6 +1492,83 @@ export default function TodayQueueCalendarPage() {
                                       )}
                                     </div>
                                   </div>
+
+                                  {isMenuOpen && canEditCard && (
+                                    <div className="pt-2 mt-1 border-t border-sky-200/80 flex flex-wrap items-center justify-between gap-1.5">
+                                      <span className="text-[10px] font-bold text-sky-900">
+                                        จัดการนัดหมายนี้:
+                                      </span>
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setActiveCardMenuId(null);
+                                            setRescheduleTarget({ appointment: app });
+                                          }}
+                                          className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs"
+                                        >
+                                          <Pencil className="w-3 h-3" />
+                                          <span>แก้ไขนัดหมาย</span>
+                                        </button>
+                                        {canDragMove && (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setActiveCardMenuId(null);
+                                              setRescheduleTarget({ appointment: app });
+                                            }}
+                                            className="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-50 text-sky-800 border border-sky-300 text-[10px] font-bold flex items-center gap-1"
+                                          >
+                                            <CalendarClock className="w-3 h-3" />
+                                            <span>เลื่อนวัน/เวลา</span>
+                                          </button>
+                                        )}
+                                        {!visit && app.status === 'BOOKED' && (
+                                          <button
+                                            type="button"
+                                            onClick={async (e) => {
+                                              e.stopPropagation();
+                                              await fetch(`/api/appointments/${app.id}`, {
+                                                method: 'PATCH',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ status: 'CONFIRMED' }),
+                                              });
+                                              setActiveCardMenuId(null);
+                                              fetchData();
+                                            }}
+                                            className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold flex items-center gap-1"
+                                          >
+                                            <CheckCircle className="w-3 h-3" />
+                                            <span>ยืนยันนัด</span>
+                                          </button>
+                                        )}
+                                        {!visit && (
+                                          <button
+                                            type="button"
+                                            onClick={async (e) => {
+                                              e.stopPropagation();
+                                              await fetch(`/api/appointments/${app.id}`, {
+                                                method: 'PATCH',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({
+                                                  status: 'CANCELLED',
+                                                  cancelReason: 'ยกเลิกจากตารางนัดหมาย',
+                                                }),
+                                              });
+                                              setActiveCardMenuId(null);
+                                              fetchData();
+                                            }}
+                                            className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-[10px] font-bold flex items-center gap-1"
+                                          >
+                                            <XCircle className="w-3 h-3" />
+                                            <span>ยกเลิกนัด</span>
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               ) : (
                                 <div className="h-full flex items-center justify-between text-[11px] text-slate-500 px-1 italic">
@@ -1451,18 +1597,79 @@ export default function TodayQueueCalendarPage() {
                         }
 
                         // Empty Interactive Slot
+                        const slotKey = `${timeStr}__${col.id}`;
+                        const isDropTarget = dragOverSlot === slotKey;
                         return (
                           <div
                             key={col.id}
                             onClick={() => handleSlotClick(timeStr, col.id)}
-                            className="p-2 min-h-[60px] cursor-pointer group hover:bg-sky-50/60 transition-all flex items-center justify-center"
+                            onDragOver={(e) => {
+                              if (!draggingApp) return;
+                              e.preventDefault();
+                              e.dataTransfer.dropEffect = 'move';
+                              if (dragOverSlot !== slotKey) setDragOverSlot(slotKey);
+                            }}
+                            onDragLeave={() => {
+                              if (dragOverSlot === slotKey) setDragOverSlot(null);
+                            }}
+                            onDrop={async (e) => {
+                              e.preventDefault();
+                              if (!draggingApp) return;
+                              const movedApp = draggingApp;
+                              setDraggingApp(null);
+                              setDragOverSlot(null);
+                              setActionNotice(null);
+
+                              const targetRoomId =
+                                viewMode === 'ROOM' ? col.id : movedApp.roomId;
+                              const targetDoctorId =
+                                viewMode === 'ROOM'
+                                  ? roomDoctors[col.id] || movedApp.doctorId
+                                  : col.id;
+
+                              try {
+                                const res = await fetch(`/api/appointments/${movedApp.id}`, {
+                                  method: 'PATCH',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    action: 'RESCHEDULE',
+                                    date: movedApp.date,
+                                    startTime: timeStr,
+                                    roomId: targetRoomId,
+                                    doctorId: targetDoctorId,
+                                  }),
+                                });
+                                const data = await res.json();
+                                if (!res.ok) {
+                                  setActionNotice(data.error || 'ไม่สามารถย้ายเวลานัดหมายได้');
+                                } else {
+                                  fetchData();
+                                }
+                              } catch {
+                                setActionNotice('เกิดข้อผิดพลาดในการย้ายเวลานัดหมาย');
+                              }
+                            }}
+                            className={`p-2 min-h-[60px] cursor-pointer group transition-all flex items-center justify-center ${
+                              isDropTarget
+                                ? 'bg-sky-100/80 ring-2 ring-inset ring-sky-500'
+                                : draggingApp
+                                ? 'bg-sky-50/40'
+                                : 'hover:bg-sky-50/60'
+                            }`}
                           >
-                            <div className="opacity-0 group-hover:opacity-100 transition-opacity w-full h-full min-h-[42px] rounded-xl border border-dashed border-sky-400 bg-white/90 flex items-center justify-center gap-1.5 text-xs font-bold text-sky-700 shadow-sm px-3 py-1.5">
-                              <PlusCircle className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                              <span>
-                                จองนัด {timeStr} น. ({col.name?.split(' ')[0] || col.nickname})
-                              </span>
-                            </div>
+                            {isDropTarget ? (
+                              <div className="w-full h-full min-h-[42px] rounded-xl border-2 border-dashed border-sky-600 bg-white flex items-center justify-center gap-1.5 text-xs font-extrabold text-sky-800 shadow-sm px-3 py-1.5">
+                                <CalendarClock className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                                <span>วางเพื่อย้ายมาเวลา {timeStr} น.</span>
+                              </div>
+                            ) : (
+                              <div className="opacity-0 group-hover:opacity-100 transition-opacity w-full h-full min-h-[42px] rounded-xl border border-dashed border-sky-400 bg-white/90 flex items-center justify-center gap-1.5 text-xs font-bold text-sky-700 shadow-sm px-3 py-1.5">
+                                <PlusCircle className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                                <span>
+                                  จองนัด {timeStr} น. ({col.name?.split(' ')[0] || col.nickname})
+                                </span>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -1516,6 +1723,7 @@ export default function TodayQueueCalendarPage() {
         visit={rescheduleTarget?.visit}
         doctors={doctors}
         rooms={rooms}
+        appointmentTypes={appointmentTypes}
       />
 
       <PatientSearchModal
