@@ -17,6 +17,7 @@ import {
   HeartPulse,
   ChevronDown,
   Check,
+  Plus,
 } from 'lucide-react';
 
 interface Props {
@@ -74,6 +75,8 @@ export default function NewAppointmentModal({
   const [dailyRoomDoctors, setDailyRoomDoctors] = useState<Record<string, string>>(initialRoomDoctors || {});
   const [typeId, setTypeId] = useState('');
   const [typeSearch, setTypeSearch] = useState('');
+  const [localTypes, setLocalTypes] = useState<any[]>(appointmentTypes);
+  const [addingType, setAddingType] = useState(false);
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const typeDropdownRef = useRef<HTMLDivElement | null>(null);
   const [notes, setNotes] = useState('');
@@ -148,6 +151,10 @@ export default function NewAppointmentModal({
       .catch(() => { });
   }, [patientSearch, isOpen]);
 
+  useEffect(() => {
+    setLocalTypes(appointmentTypes);
+  }, [appointmentTypes]);
+
   const handleRoomSelect = (selectedRoomId: string) => {
     setRoomId(selectedRoomId);
     setDoctorId(resolveDoctorForRoom(selectedRoomId, dailyRoomDoctors));
@@ -155,6 +162,40 @@ export default function NewAppointmentModal({
 
   const handleTypeSelect = (selectedTypeId: string) => {
     setTypeId((prev) => (prev === selectedTypeId ? '' : selectedTypeId));
+  };
+
+  const handleCreateNewType = async () => {
+    const trimmed = typeSearch.trim();
+    if (!trimmed || addingType) return;
+    setAddingType(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/appointment-types', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmed,
+          defaultDurationMinutes: durationMinutes,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'ไม่สามารถเพิ่มประเภทนัดหมายได้');
+      }
+      const created = data.appointmentType;
+      if (created) {
+        setLocalTypes((prev) =>
+          prev.some((t) => t.id === created.id) ? prev : [...prev, created]
+        );
+        setTypeId(created.id);
+        setTypeSearch('');
+        setIsTypeDropdownOpen(false);
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'ไม่สามารถเพิ่มประเภทนัดหมายได้');
+    } finally {
+      setAddingType(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -534,7 +575,7 @@ export default function NewAppointmentModal({
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white hover:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 flex items-center justify-between gap-2 cursor-pointer transition-colors"
                 >
                   <span className={typeId ? 'font-bold text-slate-900 truncate' : 'text-slate-400 truncate'}>
-                    {appointmentTypes.find((t) => t.id === typeId)?.name || 'เลือกหัตถการ / พิมพ์ค้นหา...'}
+                    {localTypes.find((t) => t.id === typeId)?.name || 'เลือกหัตถการ / พิมพ์ค้นหา...'}
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
                     {typeId && (
@@ -572,8 +613,8 @@ export default function NewAppointmentModal({
                         />
                       </div>
                     </div>
-                    <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
-                      {appointmentTypes
+                    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                      {localTypes
                         .filter((t) =>
                           t.name.toLowerCase().includes(typeSearch.trim().toLowerCase())
                         )
@@ -598,13 +639,29 @@ export default function NewAppointmentModal({
                             </button>
                           );
                         })}
-                      {appointmentTypes.filter((t) =>
-                        t.name.toLowerCase().includes(typeSearch.trim().toLowerCase())
-                      ).length === 0 && (
-                          <div className="px-3 py-4 text-center text-xs text-slate-400">
-                            ไม่พบหัตถการที่ค้นหา
-                          </div>
+                      {typeSearch.trim() &&
+                        !localTypes.some(
+                          (t) => t.name.trim().toLowerCase() === typeSearch.trim().toLowerCase()
+                        ) && (
+                          <button
+                            type="button"
+                            disabled={addingType}
+                            onClick={handleCreateNewType}
+                            className="w-full px-3 py-2.5 text-left text-xs font-bold text-sky-700 bg-sky-50/80 hover:bg-sky-100 flex items-center gap-2 transition-colors disabled:opacity-50"
+                          >
+                            <Plus className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                            <span>
+                              {addingType
+                                ? 'กำลังบันทึกประเภทนัดใหม่...'
+                                : `เพิ่ม "${typeSearch.trim()}" เป็นประเภทนัดใหม่`}
+                            </span>
+                          </button>
                         )}
+                      {!typeSearch.trim() && localTypes.length === 0 && (
+                        <div className="px-3 py-4 text-center text-xs text-slate-400">
+                          ยังไม่มีประเภทนัดหมาย พิมพ์เพื่อเพิ่มใหม่ได้เลย
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
