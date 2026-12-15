@@ -32,6 +32,8 @@ export default function SettingsPage() {
     receiptFooter: 'ขอบพระคุณที่ไว้วางใจให้คลินิกทันตกรรมหมอมิน หมอพรีม ดูแลรอยยิ้มของคุณ',
     defaultDfDeductLab: true,
     defaultDfBaseNet: true,
+    standardDfPercent: 50,
+    orthoDfPercent: 50,
     aiAnalyticsEnabled: true,
     lineOaEnabled: false,
     lineOaChannelToken: '',
@@ -61,6 +63,104 @@ export default function SettingsPage() {
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudActionMsg, setCloudActionMsg] = useState<string | null>(null);
   const [backupLabel, setBackupLabel] = useState('สำรองข้อมูลประจำวันหลังปิดคลินิก');
+
+  // Create / Edit User State
+  const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<any | null>(null);
+  const [userForm, setUserForm] = useState({
+    username: '',
+    password: '',
+    pinCode: '',
+    fullName: '',
+    role: 'COUNTER',
+    phone: '',
+    doctorNickname: '',
+    licenseNo: '',
+  });
+  const [userSaving, setUserSaving] = useState(false);
+  const [userError, setUserError] = useState<string | null>(null);
+
+  const openCreateUserModal = () => {
+    setEditingUser(null);
+    setUserForm({
+      username: '',
+      password: '',
+      pinCode: '',
+      fullName: '',
+      role: 'COUNTER',
+      phone: '',
+      doctorNickname: '',
+      licenseNo: '',
+    });
+    setUserError(null);
+    setIsUserModalOpen(true);
+  };
+
+  const openEditUserModal = (u: any) => {
+    setEditingUser(u);
+    setUserForm({
+      username: u.username,
+      password: '',
+      pinCode: '',
+      fullName: u.fullName || '',
+      role: u.role || 'COUNTER',
+      phone: u.phone || '',
+      doctorNickname: '',
+      licenseNo: '',
+    });
+    setUserError(null);
+    setIsUserModalOpen(true);
+  };
+
+  const handleSaveUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUserSaving(true);
+    setUserError(null);
+    try {
+      if (editingUser) {
+        const res = await fetch(`/api/users/${editingUser.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fullName: userForm.fullName,
+            role: userForm.role,
+            phone: userForm.phone,
+            ...(userForm.password ? { password: userForm.password } : {}),
+            ...(userForm.pinCode ? { pinCode: userForm.pinCode } : {}),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'ไม่สามารถแก้ไขข้อมูลผู้ใช้ได้');
+      } else {
+        const res = await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(userForm),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'ไม่สามารถสร้างผู้ใช้งานใหม่ได้');
+      }
+      setIsUserModalOpen(false);
+      await fetchSettings();
+    } catch (err: any) {
+      setUserError(err.message);
+    } finally {
+      setUserSaving(false);
+    }
+  };
+
+  const handleToggleUserActive = async (u: any) => {
+    try {
+      const res = await fetch(`/api/users/${u.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !u.isActive }),
+      });
+      if (res.ok) {
+        await fetchSettings();
+      }
+    } catch {}
+  };
 
   const fetchCloudSnapshots = async () => {
     try {
@@ -309,8 +409,66 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="border-t border-slate-100 pt-4 space-y-3">
-            <h3 className="font-bold text-slate-800 text-sm">นโยบายการคำนวณค่า DF แพทย์และใบเสร็จ</h3>
+          <div className="border-t border-slate-100 pt-4 space-y-4">
+            <h3 className="font-bold text-slate-800 text-sm">ค่ามือแพทย์ DF และนโยบายการคำนวณ</h3>
+
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+              <div className="md:col-span-3">
+                <span className="font-bold text-slate-800 text-xs">ค่ามือแพทย์ DF (%)</span>
+              </div>
+              <div className="md:col-span-9 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start">
+                  <label className="sm:col-span-3 text-slate-700 font-semibold sm:text-right pt-2">
+                    ค่า DF มาตรฐาน:
+                  </label>
+                  <div className="sm:col-span-9 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={setting.standardDfPercent ?? 50}
+                        onChange={(e) =>
+                          setSetting({ ...setting, standardDfPercent: Number(e.target.value) })
+                        }
+                        className="w-full max-w-xs px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold text-slate-900"
+                      />
+                      <span className="text-slate-500 font-bold">%</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      ค่ามาตรฐาน ใช้เฉพาะสร้างรายการรักษาใหม่เท่านั้น รายการรักษาเดิมที่สร้างไว้จะไม่เปลี่ยนแปลง
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start">
+                  <label className="sm:col-span-3 text-slate-700 font-semibold sm:text-right pt-2">
+                    ค่า DF จัดฟัน:
+                  </label>
+                  <div className="sm:col-span-9 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={setting.orthoDfPercent ?? 50}
+                        onChange={(e) =>
+                          setSetting({ ...setting, orthoDfPercent: Number(e.target.value) })
+                        }
+                        className="w-full max-w-xs px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold text-slate-900"
+                      />
+                      <span className="text-slate-500 font-bold">%</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      ค่ามาตรฐาน ใช้เฉพาะสร้างแพ็กเกจจัดฟันใหม่เท่านั้น แพ็กเกจเดิมที่สร้างไว้จะไม่เปลี่ยนแปลง
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
                 <input
@@ -378,11 +536,18 @@ export default function SettingsPage() {
       {/* TAB 2: USERS & ROLES */}
       {activeTab === 'users' && (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
-          <div className="flex justify-between items-center border-b pb-3">
+          <div className="flex flex-wrap justify-between items-center gap-3 border-b pb-3">
             <div>
               <h3 className="text-sm font-bold text-slate-800">ผู้ใช้งานและบทบาทในระบบ (Roles & Permissions)</h3>
-              <p className="text-xs text-slate-500">จำกัดสิทธิ์การเข้าถึงข้อมูลสุขภาพและการเงินตามหน้าที่</p>
+              <p className="text-xs text-slate-500">สร้างบัญชีผู้ใช้ใหม่ กำหนดตำแหน่งหน้าที่ และจัดการสิทธิ์การเข้าถึง</p>
             </div>
+            <button
+              type="button"
+              onClick={openCreateUserModal}
+              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5"
+            >
+              <span>+ เพิ่มผู้ใช้งานใหม่</span>
+            </button>
           </div>
 
           <div className="overflow-x-auto">
@@ -394,29 +559,214 @@ export default function SettingsPage() {
                   <th className="px-4 py-3">บทบาทหน้าที่ (Role)</th>
                   <th className="px-4 py-3">เบอร์ติดต่อ</th>
                   <th className="px-4 py-3 text-center">สถานะ</th>
+                  <th className="px-4 py-3 text-right">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {users.map((u) => (
-                  <tr key={u.id}>
+                  <tr key={u.id} className={!u.isActive ? 'opacity-60 bg-slate-50/50' : ''}>
                     <td className="px-4 py-3 font-mono font-bold text-slate-800">{u.username}</td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{u.fullName}</td>
                     <td className="px-4 py-3">
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-800">
-                        {u.role}
+                        {u.role === 'ADMIN'
+                          ? 'ผู้จัดการ (ADMIN)'
+                          : u.role === 'HEAD_COUNTER' || u.role === 'FINANCE'
+                          ? 'หัวหน้าเคาน์เตอร์'
+                          : u.role === 'COUNTER'
+                          ? 'เคาน์เตอร์'
+                          : u.role === 'DENTIST'
+                          ? 'ทันตแพทย์'
+                          : u.role === 'ASSISTANT'
+                          ? 'ผู้ช่วย'
+                          : u.role}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-slate-500 font-mono">{u.phone || '-'}</td>
                     <td className="px-4 py-3 text-center">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                        ใช้งานปกติ
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          u.isActive
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-rose-100 text-rose-700'
+                        }`}
+                      >
+                        {u.isActive ? 'ใช้งานปกติ' : 'ปิดใช้งาน'}
                       </span>
+                    </td>
+                    <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => openEditUserModal(u)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px]"
+                      >
+                        แก้ไข / เปลี่ยนรหัส
+                      </button>
+                      {u.username !== 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleUserActive(u)}
+                          className={`px-2.5 py-1 rounded-lg border font-semibold text-[11px] ${
+                            u.isActive
+                              ? 'border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700'
+                              : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                          }`}
+                        >
+                          {u.isActive ? 'ปิดบัญชี' : 'เปิดใช้งาน'}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+
+          {/* Create / Edit User Modal */}
+          {isUserModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+              <form
+                onSubmit={handleSaveUser}
+                className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md p-6 space-y-4 text-xs"
+              >
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h4 className="text-sm font-extrabold text-slate-900">
+                    {editingUser ? `แก้ไขผู้ใช้: ${editingUser.username}` : 'สร้างบัญชีผู้ใช้งานใหม่'}
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setIsUserModalOpen(false)}
+                    className="text-slate-400 hover:text-slate-700 font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {userError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                    ⚠️ {userError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      ชื่อผู้ใช้ (Username) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      disabled={Boolean(editingUser)}
+                      placeholder="เช่น counter2"
+                      value={userForm.username}
+                      onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
+                      className={`w-full px-3 py-2 border border-slate-300 rounded-xl font-mono ${
+                        editingUser ? 'bg-slate-100 text-slate-500' : 'bg-white'
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      ตำแหน่ง / บทบาท <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={userForm.role}
+                      onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-semibold"
+                    >
+                      <option value="COUNTER">เคาน์เตอร์</option>
+                      <option value="HEAD_COUNTER">หัวหน้าเคาน์เตอร์</option>
+                      <option value="ADMIN">ผู้จัดการ</option>
+                      <option value="DENTIST">ทันตแพทย์</option>
+                      <option value="ASSISTANT">ผู้ช่วย</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    ชื่อ - นามสกุล <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="เช่น คุณสมหญิง ใจดี"
+                    value={userForm.fullName}
+                    onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {editingUser ? 'รหัสผ่านใหม่ (ว่างไว้ถ้าไม่เปลี่ยน)' : 'รหัสผ่าน *'}
+                    </label>
+                    <input
+                      type="password"
+                      required={!editingUser}
+                      placeholder={editingUser ? 'เว้นว่างถ้าไม่เปลี่ยน' : 'อย่างน้อย 4 ตัวอักษร'}
+                      value={userForm.password}
+                      onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">เบอร์ติดต่อ</label>
+                    <input
+                      type="text"
+                      placeholder="08X-XXX-XXXX"
+                      value={userForm.phone}
+                      onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white font-mono"
+                    />
+                  </div>
+                </div>
+
+                {!editingUser && userForm.role === 'DENTIST' && (
+                  <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-sky-900 mb-1">ชื่อเล่นแพทย์</label>
+                      <input
+                        type="text"
+                        placeholder="เช่น หมอเอ"
+                        value={userForm.doctorNickname}
+                        onChange={(e) => setUserForm({ ...userForm, doctorNickname: e.target.value })}
+                        className="w-full px-2.5 py-1.5 border border-sky-300 rounded-lg bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-sky-900 mb-1">เลขใบประกอบวิชาชีพ</label>
+                      <input
+                        type="text"
+                        placeholder="เช่น ท.12345"
+                        value={userForm.licenseNo}
+                        onChange={(e) => setUserForm({ ...userForm, licenseNo: e.target.value })}
+                        className="w-full px-2.5 py-1.5 border border-sky-300 rounded-lg bg-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsUserModalOpen(false)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={userSaving}
+                    className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-sm"
+                  >
+                    {userSaving ? 'กำลังบันทึก...' : editingUser ? 'บันทึกการแก้ไข' : 'สร้างผู้ใช้งาน'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
         </div>
       )}
 

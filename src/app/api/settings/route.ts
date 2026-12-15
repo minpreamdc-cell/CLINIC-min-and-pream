@@ -2,18 +2,31 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { checkRolePermission } from '@/lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
-    const [setting, branches, rooms, doctors, users] = await Promise.all([
+    const [setting, dfSetting, branches, rooms, doctors, users] = await Promise.all([
       prisma.clinicSetting.findUnique({ where: { id: 'default' } }),
+      prisma.clinicSetting.findUnique({ where: { id: 'df_defaults' } }),
       prisma.branch.findMany(),
       prisma.room.findMany(),
       prisma.doctor.findMany({ include: { defaultRoom: true } }),
       prisma.user.findMany({ select: { id: true, username: true, fullName: true, role: true, email: true, phone: true, isActive: true } }),
     ]);
 
+    let standardDfPercent = 50;
+    let orthoDfPercent = 50;
+    if (dfSetting?.clinicNameEn) {
+      try {
+        const parsed = JSON.parse(dfSetting.clinicNameEn);
+        if (typeof parsed.standardDfPercent === 'number') standardDfPercent = parsed.standardDfPercent;
+        if (typeof parsed.orthoDfPercent === 'number') orthoDfPercent = parsed.orthoDfPercent;
+      } catch {}
+    }
+
     return NextResponse.json({
-      setting,
+      setting: setting ? { ...setting, standardDfPercent, orthoDfPercent } : { standardDfPercent, orthoDfPercent },
       branches,
       rooms,
       doctors,
@@ -32,7 +45,13 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { id: _id, updatedAt: _updatedAt, ...rest } = body;
+    const {
+      id: _id,
+      updatedAt: _updatedAt,
+      standardDfPercent,
+      orthoDfPercent,
+      ...rest
+    } = body;
     if (rest.lineOaChannelToken === '' || rest.lineOaChannelToken === null) {
       delete rest.lineOaChannelToken;
     }
@@ -49,7 +68,32 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ success: true, setting: updated });
+    if (standardDfPercent !== undefined || orthoDfPercent !== undefined) {
+      const dfPayload = JSON.stringify({
+        standardDfPercent: Number(standardDfPercent ?? 50),
+        orthoDfPercent: Number(orthoDfPercent ?? 50),
+      });
+      await prisma.clinicSetting.upsert({
+        where: { id: 'df_defaults' },
+        create: {
+          id: 'df_defaults',
+          clinicNameTh: 'ค่า DF มาตรฐาน',
+          clinicNameEn: dfPayload,
+        },
+        update: {
+          clinicNameEn: dfPayload,
+        },
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      setting: {
+        ...updated,
+        standardDfPercent: Number(standardDfPercent ?? 50),
+        orthoDfPercent: Number(orthoDfPercent ?? 50),
+      },
+    });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to update settings' }, { status: 500 });
   }
