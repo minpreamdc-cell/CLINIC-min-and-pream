@@ -512,7 +512,7 @@ export default function DoctorScheduleView({
               return (
                 <div
                   key={room.id}
-                  className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden"
+                  className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden w-full max-w-[380px]"
                 >
                   {/* Room Dark Green Header */}
                   <div className="px-4 py-3 bg-[#1e5c45] text-white space-y-1">
@@ -569,21 +569,26 @@ export default function DoctorScheduleView({
                                     </button>
                                     <LineStatusBadge connected={v.patient?.lineUserId} />
                                   </div>
-                                  <p className="text-[10px] text-slate-500 font-mono">
-                                    {v.patient.dn} • เช็คอิน {formatTimeHHMM(v.checkInTime)} น.
+                                  <p className="text-[11px] text-slate-500 mt-0.5">
+                                    {v.patient.dn} • {v.visitNumber} • {formatTimeHHMM(v.checkInTime)} น.
+                                  </p>
+                                  <p className="text-[11px] text-slate-600">
+                                    {v.doctor?.nickname || activeDoctor?.nickname}
+                                    {v.appointment?.typeName ? ` • ${v.appointment.typeName}` : ''}
                                   </p>
                                 </div>
                               </div>
-                              <span className="px-2 py-0.5 rounded-md bg-teal-600 text-white text-[10px] font-bold shrink-0">
+                              <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold shrink-0">
                                 กำลังตรวจ
                               </span>
                             </div>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <Link
                                 href={`/emr/${v.id}`}
-                                className="flex-1 text-center px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold"
+                                className="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs"
                               >
-                                เปิดหน้าตรวจ EMR
+                                <Play className="w-3 h-3 fill-current" />
+                                <span>เปิดหน้าตรวจ EMR</span>
                               </Link>
                               <button
                                 type="button"
@@ -594,7 +599,7 @@ export default function DoctorScheduleView({
                                     patientId: v.patientId,
                                   })
                                 }
-                                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700"
+                                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
                               >
                                 ดูประวัติ
                               </button>
