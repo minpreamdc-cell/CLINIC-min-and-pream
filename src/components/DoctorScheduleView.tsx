@@ -582,13 +582,13 @@ export default function DoctorScheduleView({
                                 กำลังตรวจ
                               </span>
                             </div>
-                            <div className="flex items-center gap-1.5 flex-wrap">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <Link
                                 href={`/emr/${v.id}`}
-                                className="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs"
+                                className="px-3 py-1.5 rounded-lg bg-[#1e40af] hover:bg-blue-900 text-white text-xs font-bold inline-flex items-center gap-1 shadow-sm"
                               >
                                 <Play className="w-3 h-3 fill-current" />
-                                <span>เปิดหน้าตรวจ EMR</span>
+                                <span>เริ่มรักษา</span>
                               </Link>
                               <button
                                 type="button"
@@ -599,9 +599,38 @@ export default function DoctorScheduleView({
                                     patientId: v.patientId,
                                   })
                                 }
-                                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
+                                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold"
                               >
-                                ดูประวัติ
+                                เปิดการรักษา
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/70">
+                              <select
+                                value={moveRoomMap[v.id] || v.roomId}
+                                onChange={(e) =>
+                                  setMoveRoomMap((prev) => ({ ...prev, [v.id]: e.target.value }))
+                                }
+                                className="flex-1 px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-medium text-slate-700"
+                              >
+                                {rooms.map((r) => {
+                                  const rDoc = doctors.find((d) => d.id === roomDoctors[r.id]);
+                                  return (
+                                    <option key={r.id} value={r.id}>
+                                      {formatRoomDisplayName(r.name, rDoc)}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={
+                                  movingVisitId === v.id ||
+                                  (moveRoomMap[v.id] || v.roomId) === v.roomId
+                                }
+                                onClick={() => handleMoveRoom(v.id, v.roomId)}
+                                className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 text-[11px] font-bold text-slate-700"
+                              >
+                                ย้าย
                               </button>
                             </div>
                           </div>
@@ -723,8 +752,7 @@ export default function DoctorScheduleView({
                                     const rDoc = doctors.find((d) => d.id === roomDoctors[r.id]);
                                     return (
                                       <option key={r.id} value={r.id}>
-                                        {r.name}
-                                        {rDoc ? ` - ${rDoc.nickname || rDoc.fullName}` : ''}
+                                        {formatRoomDisplayName(r.name, rDoc)}
                                       </option>
                                     );
                                   })}
