@@ -36,6 +36,15 @@ export default function PatientSearchModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     setLoadingList(true);
     const timer = setTimeout(() => {
       const q = search.trim()
@@ -83,8 +92,8 @@ export default function PatientSearchModal({
     .slice(0, 3);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-5 animate-in fade-in duration-150">
-      <div className="bg-slate-100 rounded-3xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-5 overscroll-contain animate-in fade-in duration-150">
+      <div className="bg-slate-100 rounded-3xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh] overscroll-contain">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-sky-800 via-teal-800 to-slate-900 text-white flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3">
@@ -123,9 +132,9 @@ export default function PatientSearchModal({
         </div>
 
         {/* Body: 2 Columns */}
-        <div className="flex-1 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+        <div className="flex-1 min-h-0 overflow-hidden grid grid-cols-1 md:grid-cols-12">
           {/* Left: Patient Results List */}
-          <div className="md:col-span-5 border-r border-slate-200 bg-white overflow-y-auto divide-y divide-slate-100 max-h-[55vh] md:max-h-full">
+          <div className="md:col-span-5 border-r border-slate-200 bg-white overflow-y-auto overscroll-contain divide-y divide-slate-100 max-h-[45vh] md:max-h-full">
             {loadingList ? (
               <div className="py-10 text-center text-xs text-slate-400">กำลังค้นหา...</div>
             ) : patients.length === 0 ? (
@@ -208,10 +217,15 @@ export default function PatientSearchModal({
                     </div>
                   </div>
 
-                  {hasAllergy && (
+                  {hasAllergy ? (
                     <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs font-bold flex items-center gap-2">
                       <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
                       <span>แพ้ยา: {activePatient.drugAllergies}</span>
+                    </div>
+                  ) : (
+                    <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                      <ShieldAlert className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>ประวัติแพ้ยา: ไม่มีประวัติแพ้ยา</span>
                     </div>
                   )}
 

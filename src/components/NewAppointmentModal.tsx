@@ -74,6 +74,15 @@ export default function NewAppointmentModal({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
   const resolveDoctorForRoom = (targetRoomId: string, map: Record<string, string>) => {
     if (map[targetRoomId]) return map[targetRoomId];
     const fallback = doctors.find((d) => d.defaultRoomId === targetRoomId) || doctors[0];
