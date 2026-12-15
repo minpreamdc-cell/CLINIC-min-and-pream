@@ -447,7 +447,7 @@ export default function NextVisitModal({
             </div>
 
             {/* ระยะเวลารักษา */}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-sky-600" />
@@ -469,15 +469,6 @@ export default function NextVisitModal({
                   <span className="text-xs font-semibold text-slate-600">นาที</span>
                 </div>
               </div>
-              <input
-                type="range"
-                min={10}
-                max={180}
-                step={5}
-                value={Math.min(180, durationMinutes)}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                className="w-full accent-sky-600 cursor-pointer"
-              />
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_DURATION_MINS.map((m) => (
                   <button
@@ -497,7 +488,7 @@ export default function NextVisitModal({
             </div>
 
             {/* ระยะห่างการนัด */}
-            <div className="space-y-1.5 pt-2 border-t border-slate-100">
+            <div className="space-y-2 pt-2 border-t border-slate-100">
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-extrabold text-slate-800">
                   ระยะห่างการนัด
@@ -517,15 +508,6 @@ export default function NextVisitModal({
                   <span className="text-xs font-semibold text-slate-600">วัน</span>
                 </div>
               </div>
-              <input
-                type="range"
-                min={1}
-                max={180}
-                step={1}
-                value={Math.min(180, intervalDays)}
-                onChange={(e) => handleIntervalChange(Number(e.target.value))}
-                className="w-full accent-teal-600 cursor-pointer"
-              />
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_INTERVAL_DAYS.map((opt) => (
                   <button
