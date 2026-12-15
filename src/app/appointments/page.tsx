@@ -72,6 +72,13 @@ export default function AppointmentsPage() {
     fetchAppointments();
   }, [date, doctorId, status, search, sortOrder]);
 
+  const todayStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
   const totalItems = appointments.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -294,7 +301,9 @@ export default function AppointmentsPage() {
                   </td>
                 </tr>
               ) : (
-                paginatedAppointments.map((app) => (
+                paginatedAppointments.map((app) => {
+                  const isPastDate = app.date < todayStr;
+                  return (
                   <tr key={app.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="px-4 py-3 whitespace-nowrap font-medium text-slate-800">
                       <div>{formatThaiDate(app.date)}</div>
@@ -384,26 +393,24 @@ export default function AppointmentsPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                      {!app.visit && app.status !== 'CANCELLED' && (
-                        <button
-                          type="button"
-                          onClick={() => handleCheckIn(app.id)}
-                          className="px-2.5 py-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm"
-                        >
-                          เช็กอิน
-                        </button>
-                      )}
-                      {app.status === 'BOOKED' && (
-                        <button
-                          type="button"
-                          onClick={() => handleStatusChange(app.id, 'CONFIRMED')}
-                          className="px-2 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg"
-                        >
-                          ยืนยัน
-                        </button>
-                      )}
-                      {!app.visit && app.status !== 'CANCELLED' && (
+                      {!app.visit && app.status !== 'CANCELLED' && !isPastDate && (
                         <>
+                          <button
+                            type="button"
+                            onClick={() => handleCheckIn(app.id)}
+                            className="px-2.5 py-1 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm"
+                          >
+                            เช็กอิน
+                          </button>
+                          {app.status === 'BOOKED' && (
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(app.id, 'CONFIRMED')}
+                              className="px-2 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg"
+                            >
+                              ยืนยัน
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
@@ -424,6 +431,9 @@ export default function AppointmentsPage() {
                           </button>
                         </>
                       )}
+                      {!app.visit && app.status !== 'CANCELLED' && isPastDate && (
+                        <span className="text-[11px] text-slate-400">เลยวันนัด</span>
+                      )}
                       {app.visit && (
                         <span className="text-[11px] text-slate-400">
                           {app.visit.status === 'DONE' || app.visit.status === 'COMPLETED' ? 'เสร็จสิ้นแล้ว' : 'เข้าคิวแล้ว'}
@@ -434,7 +444,8 @@ export default function AppointmentsPage() {
                       )}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
