@@ -23,7 +23,7 @@ import {
   CalendarClock,
   Timer,
 } from 'lucide-react';
-import { formatThaiDate, formatCurrency, formatPatientFullName } from '@/lib/utils';
+import { formatThaiDate, formatCurrency, formatPatientFullName, formatRoomDisplayName } from '@/lib/utils';
 import NewAppointmentModal from '@/components/NewAppointmentModal';
 import WalkInModal from '@/components/WalkInModal';
 import NewPatientModal from '@/components/NewPatientModal';
@@ -1035,6 +1035,18 @@ export default function TodayQueueCalendarPage() {
                     (viewMode === 'ROOM' ? v.roomId === col.id : v.doctorId === col.id)
                 ).length;
 
+                const assignedRoomDoctorId =
+                  viewMode === 'ROOM'
+                    ? roomDoctors[col.id] ||
+                      doctors.find((d) => d.defaultRoomId === col.id)?.id ||
+                      doctors[0]?.id ||
+                      ''
+                    : '';
+                const assignedRoomDoctor =
+                  viewMode === 'ROOM'
+                    ? doctors.find((d) => d.id === assignedRoomDoctorId) || null
+                    : null;
+
                 return (
                   <div
                     key={col.id}
@@ -1052,7 +1064,9 @@ export default function TodayQueueCalendarPage() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                            {col.name || col.fullName}
+                            {viewMode === 'ROOM'
+                              ? formatRoomDisplayName(col.name, assignedRoomDoctor)
+                              : col.name || col.fullName}
                           </h3>
                         </div>
                         <p className="text-[11px] text-slate-500 truncate">

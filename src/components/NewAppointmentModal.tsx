@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import LineStatusBadge from '@/components/LineStatusBadge';
+import ClinicCalendarModal from '@/components/ClinicCalendarModal';
+import { formatRoomDisplayName } from '@/lib/utils';
 import {
   X,
   Calendar,
@@ -13,6 +15,8 @@ import {
   FileText,
   Search,
   HeartPulse,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 
 interface Props {
@@ -69,10 +73,14 @@ export default function NewAppointmentModal({
   const [roomId, setRoomId] = useState(initialRoomId || (rooms[0]?.id || ''));
   const [dailyRoomDoctors, setDailyRoomDoctors] = useState<Record<string, string>>(initialRoomDoctors || {});
   const [typeId, setTypeId] = useState('');
+  const [typeSearch, setTypeSearch] = useState('');
+  const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
+  const typeDropdownRef = useRef<HTMLDivElement | null>(null);
   const [notes, setNotes] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isCalendarModalOpen, setIsCalendarModalOpen] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -82,6 +90,17 @@ export default function NewAppointmentModal({
       document.body.style.overflow = prevOverflow;
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isTypeDropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (typeDropdownRef.current && !typeDropdownRef.current.contains(e.target as Node)) {
+        setIsTypeDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isTypeDropdownOpen]);
 
   const resolveDoctorForRoom = (targetRoomId: string, map: Record<string, string>) => {
     if (map[targetRoomId]) return map[targetRoomId];
@@ -115,7 +134,7 @@ export default function NewAppointmentModal({
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [date, isOpen]);
 
   useEffect(() => {
@@ -126,7 +145,7 @@ export default function NewAppointmentModal({
     fetch(query)
       .then((res) => res.json())
       .then((data) => setPatients(data.patients || []))
-      .catch(() => {});
+      .catch(() => { });
   }, [patientSearch, isOpen]);
 
   const handleRoomSelect = (selectedRoomId: string) => {
@@ -386,14 +405,15 @@ export default function NewAppointmentModal({
                         key={r.id}
                         type="button"
                         onClick={() => handleRoomSelect(r.id)}
-                        className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1 ${
-                          active
-                            ? 'bg-teal-600 text-white border-teal-600 shadow-sm ring-1 ring-teal-600'
-                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400 hover:bg-white'
-                        }`}
+                        className={`p-3 rounded-xl border text-left transition-all flex flex-col gap-1 ${active
+                          ? 'bg-teal-600 text-white border-teal-600 shadow-sm ring-1 ring-teal-600'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-400 hover:bg-white'
+                          }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold">{r.name}</span>
+                          <span className="text-xs font-extrabold">
+                            {formatRoomDisplayName(r.name, assignedDoc)}
+                          </span>
                           {active && (
                             <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold">
                               เลือกแล้ว
@@ -401,9 +421,8 @@ export default function NewAppointmentModal({
                           )}
                         </div>
                         <span
-                          className={`text-[11px] font-semibold ${
-                            active ? 'text-teal-50' : 'text-slate-500'
-                          }`}
+                          className={`text-[11px] font-semibold ${active ? 'text-teal-50' : 'text-slate-500'
+                            }`}
                         >
                           แพทย์วันนี้: {assignedDoc?.nickname || assignedDoc?.fullName || 'ยังไม่ระบุ'}
                         </span>
@@ -440,6 +459,14 @@ export default function NewAppointmentModal({
                     onChange={(e) => setDate(e.target.value)}
                     className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setIsCalendarModalOpen(true)}
+                    className="mt-1.5 w-full px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-sky-600" />
+                    <span>ดูปฏิทินตารางนัดคลินิก</span>
+                  </button>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">เวลาเริ่ม (24 ชม.)</label>
@@ -492,24 +519,95 @@ export default function NewAppointmentModal({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {appointmentTypes.map((t) => {
-                  const active = typeId === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => handleTypeSelect(t.id)}
-                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all ${
-                        active
-                          ? 'bg-gradient-to-r from-sky-600 to-teal-600 text-white border-transparent shadow-sm'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300'
-                      }`}
-                    >
-                      {active ? `✓ ${t.name}` : t.name}
-                    </button>
-                  );
-                })}
+              <div className="relative" ref={typeDropdownRef}>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">นัดเพื่อ</label>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setIsTypeDropdownOpen((prev) => !prev)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setIsTypeDropdownOpen((prev) => !prev);
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white hover:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                >
+                  <span className={typeId ? 'font-bold text-slate-900 truncate' : 'text-slate-400 truncate'}>
+                    {appointmentTypes.find((t) => t.id === typeId)?.name || 'เลือกหัตถการ / พิมพ์ค้นหา...'}
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {typeId && (
+                      <button
+                        type="button"
+                        aria-label="ล้างหัตถการที่เลือก"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTypeId('');
+                        }}
+                        className="p-0.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 transition-transform ${isTypeDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                    />
+                  </div>
+                </div>
+
+                {isTypeDropdownOpen && (
+                  <div className="absolute z-30 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
+                    <div className="p-2 border-b border-slate-100 bg-slate-50/70">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                        <input
+                          type="text"
+                          autoFocus
+                          value={typeSearch}
+                          onChange={(e) => setTypeSearch(e.target.value)}
+                          placeholder="พิมพ์ค้นหาหัตถการ..."
+                          className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
+                      {appointmentTypes
+                        .filter((t) =>
+                          t.name.toLowerCase().includes(typeSearch.trim().toLowerCase())
+                        )
+                        .map((t) => {
+                          const active = typeId === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => {
+                                handleTypeSelect(t.id);
+                                setIsTypeDropdownOpen(false);
+                                setTypeSearch('');
+                              }}
+                              className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors ${active
+                                ? 'bg-sky-50 text-sky-900 font-bold'
+                                : 'text-slate-700 hover:bg-slate-50 font-medium'
+                                }`}
+                            >
+                              <span className="truncate">{t.name}</span>
+                              {active && <Check className="w-3.5 h-3.5 text-sky-600 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      {appointmentTypes.filter((t) =>
+                        t.name.toLowerCase().includes(typeSearch.trim().toLowerCase())
+                      ).length === 0 && (
+                          <div className="px-3 py-4 text-center text-xs text-slate-400">
+                            ไม่พบหัตถการที่ค้นหา
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="pt-1 border-t border-slate-100">
@@ -522,11 +620,10 @@ export default function NewAppointmentModal({
                         key={opt.value}
                         type="button"
                         onClick={() => setDurationMinutes(opt.value)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                          active
-                            ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
-                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white'
-                        }`}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${active
+                          ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white'
+                          }`}
                       >
                         {opt.label}
                       </button>
@@ -591,6 +688,19 @@ export default function NewAppointmentModal({
           </div>
         </form>
       </div>
+
+      <ClinicCalendarModal
+        isOpen={isCalendarModalOpen}
+        selectedDate={date}
+        onSelectDate={(nextDate) => setDate(nextDate)}
+        onSelectTime={(nextTime) => {
+          const [hh, mm] = nextTime.split(':');
+          if (hh && mm) {
+            setStartTime(`${hh}:${mm}`);
+          }
+        }}
+        onClose={() => setIsCalendarModalOpen(false)}
+      />
     </div>
   );
 }

@@ -124,3 +124,13 @@ export function formatPatientFullName(
   const baseName = `${titlePrefix}${patient.firstNameTh || ''} ${patient.lastNameTh || ''}`.trim();
   return nick ? `${baseName} (${nick})` : baseName;
 }
+
+export function formatRoomDisplayName(
+  roomName?: string | null,
+  assignedDoctor?: { nickname?: string | null; fullName?: string | null } | null
+): string {
+  const baseName = (roomName || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const doctorLabel = assignedDoctor?.nickname || assignedDoctor?.fullName;
+  if (!doctorLabel) return baseName;
+  return `${baseName} (${doctorLabel})`;
+}
