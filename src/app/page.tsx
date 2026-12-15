@@ -33,6 +33,7 @@ import NewPatientModal from '@/components/NewPatientModal';
 import RescheduleModal from '@/components/RescheduleModal';
 import DoctorScheduleView from '@/components/DoctorScheduleView';
 import PatientSearchModal from '@/components/PatientSearchModal';
+import SendToExamModal from '@/components/SendToExamModal';
 
 function getLocalDateStr(): string {
   const now = new Date();
@@ -77,6 +78,14 @@ export default function TodayQueueCalendarPage() {
   const [dragOverSlot, setDragOverSlot] = useState<string | null>(null);
   const [activeCardMenuId, setActiveCardMenuId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [sendExamVisit, setSendExamVisit] = useState<any | null>(null);
+  const [pendingDropMove, setPendingDropMove] = useState<{
+    app: any;
+    targetTime: string;
+    targetRoomId: string;
+    targetDoctorId: string;
+  } | null>(null);
+  const [confirmingDropMove, setConfirmingDropMove] = useState(false);
   const [currentUser, setCurrentUser] = useState<{ username: string; fullName: string; role: string } | null>(null);
   const [forceFullClinicView, setForceFullClinicView] = useState(false);
 
@@ -703,16 +712,13 @@ export default function TodayQueueCalendarPage() {
                           <Volume2 className="w-3.5 h-3.5" />
                           <span>เรียกคิว</span>
                         </button>
-                        <Link
-                          href={`/emr/${v.id}`}
-                          onClick={() => {
-                            handleCallQueueVoice(v);
-                            handleUpdateVisitStatus(v.id, 'IN_EXAM');
-                          }}
+                        <button
+                          type="button"
+                          onClick={() => setSendExamVisit(v)}
                           className="px-2.5 py-1 text-[11px] font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg shadow-sm transition-all"
                         >
-                          เข้าตรวจ EMR
-                        </Link>
+                          ส่งเข้าห้องตรวจ
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -1470,15 +1476,21 @@ export default function TodayQueueCalendarPage() {
                                             <Volume2 className="w-3 h-3" />
                                             <span>เรียกคิว</span>
                                           </button>
-                                          <Link
-                                            href={`/emr/${visit.id}`}
+                                          <button
+                                            type="button"
                                             onClick={() =>
-                                              handleUpdateVisitStatus(visit.id, 'IN_EXAM')
+                                              setSendExamVisit({
+                                                ...visit,
+                                                patient: app.patient,
+                                                appointment: app,
+                                                doctor: app.doctor,
+                                                room: app.room,
+                                              })
                                             }
                                             className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold shadow-sm"
                                           >
-                                            เข้าตรวจ EMR
-                                          </Link>
+                                            ส่งเข้าห้องตรวจ
+                                          </button>
                                         </>
                                       )}
 
@@ -1612,7 +1624,7 @@ export default function TodayQueueCalendarPage() {
                             onDragLeave={() => {
                               if (dragOverSlot === slotKey) setDragOverSlot(null);
                             }}
-                            onDrop={async (e) => {
+                            onDrop={(e) => {
                               e.preventDefault();
                               if (!draggingApp) return;
                               const movedApp = draggingApp;
@@ -1627,27 +1639,20 @@ export default function TodayQueueCalendarPage() {
                                   ? roomDoctors[col.id] || movedApp.doctorId
                                   : col.id;
 
-                              try {
-                                const res = await fetch(`/api/appointments/${movedApp.id}`, {
-                                  method: 'PATCH',
-                                  headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({
-                                    action: 'RESCHEDULE',
-                                    date: movedApp.date,
-                                    startTime: timeStr,
-                                    roomId: targetRoomId,
-                                    doctorId: targetDoctorId,
-                                  }),
-                                });
-                                const data = await res.json();
-                                if (!res.ok) {
-                                  setActionNotice(data.error || 'ไม่สามารถย้ายเวลานัดหมายได้');
-                                } else {
-                                  fetchData();
-                                }
-                              } catch {
-                                setActionNotice('เกิดข้อผิดพลาดในการย้ายเวลานัดหมาย');
+                              if (
+                                timeStr === movedApp.startTime &&
+                                targetRoomId === movedApp.roomId &&
+                                targetDoctorId === movedApp.doctorId
+                              ) {
+                                return;
                               }
+
+                              setPendingDropMove({
+                                app: movedApp,
+                                targetTime: timeStr,
+                                targetRoomId,
+                                targetDoctorId,
+                              });
                             }}
                             className={`p-2 min-h-[60px] cursor-pointer group transition-all flex items-center justify-center ${
                               isDropTarget
@@ -1735,6 +1740,143 @@ export default function TodayQueueCalendarPage() {
           setIsAppModalOpen(true);
         }}
       />
+
+      <SendToExamModal
+        isOpen={Boolean(sendExamVisit)}
+        onClose={() => setSendExamVisit(null)}
+        visit={sendExamVisit}
+        doctors={doctors}
+        rooms={rooms}
+        roomDoctors={roomDoctors}
+        onConfirm={async ({ visitId, doctorId, roomId, notes }) => {
+          const res = await fetch(`/api/queue/${visitId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              status: 'IN_EXAM',
+              doctorId,
+              roomId,
+              notes,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || 'ไม่สามารถส่งเข้าห้องตรวจได้');
+          }
+          if (sendExamVisit) {
+            const targetDoc = doctors.find((d) => d.id === doctorId) || sendExamVisit.doctor;
+            const targetRoom = rooms.find((r) => r.id === roomId) || sendExamVisit.room;
+            handleCallQueueVoice({
+              ...sendExamVisit,
+              doctorId,
+              roomId,
+              doctor: targetDoc,
+              room: targetRoom,
+            });
+          }
+          await fetchData();
+        }}
+      />
+
+      {pendingDropMove && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overscroll-contain animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="px-5 py-3.5 bg-gradient-to-r from-sky-50 to-teal-50 border-b border-slate-200 flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                <CalendarClock className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  ยืนยันการเลื่อนเวลานัดหมาย
+                </h3>
+                <p className="text-[11px] text-slate-600">
+                  {formatPatientFullName({
+                    ...pendingDropMove.app.patient,
+                    title: pendingDropMove.app.patient?.title || 'คุณ',
+                  })}{' '}
+                  ({pendingDropMove.app.patient?.dn})
+                </p>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">เดิม</span>
+                <p className="font-bold text-slate-700">
+                  เวลา {pendingDropMove.app.startTime} - {pendingDropMove.app.endTime} น.
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {pendingDropMove.app.room?.name || ''} •{' '}
+                  {pendingDropMove.app.doctor?.nickname || pendingDropMove.app.doctor?.fullName || ''}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+                <span className="text-[10px] font-bold text-sky-600 uppercase">ย้ายไปเป็น</span>
+                <p className="font-extrabold text-sky-950 text-sm">
+                  เวลา {pendingDropMove.targetTime} น. (ระยะเวลา{' '}
+                  {pendingDropMove.app.durationMinutes || 30} นาที)
+                </p>
+                <p className="text-[11px] text-sky-800">
+                  {(() => {
+                    const r = rooms.find((rm) => rm.id === pendingDropMove.targetRoomId);
+                    const d = doctors.find((doc) => doc.id === pendingDropMove.targetDoctorId);
+                    return `${formatRoomDisplayName(r?.name || '', d)} • ${
+                      d?.nickname || d?.fullName || ''
+                    }`;
+                  })()}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={confirmingDropMove}
+                  onClick={() => setPendingDropMove(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  disabled={confirmingDropMove}
+                  onClick={async () => {
+                    setConfirmingDropMove(true);
+                    setActionNotice(null);
+                    try {
+                      const res = await fetch(`/api/appointments/${pendingDropMove.app.id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'RESCHEDULE',
+                          date: pendingDropMove.app.date,
+                          startTime: pendingDropMove.targetTime,
+                          roomId: pendingDropMove.targetRoomId,
+                          doctorId: pendingDropMove.targetDoctorId,
+                        }),
+                      });
+                      const data = await res.json();
+                      if (!res.ok) {
+                        setActionNotice(data.error || 'ไม่สามารถย้ายเวลานัดหมายได้');
+                      } else {
+                        await fetchData();
+                      }
+                    } catch {
+                      setActionNotice('เกิดข้อผิดพลาดในการย้ายเวลานัดหมาย');
+                    } finally {
+                      setConfirmingDropMove(false);
+                      setPendingDropMove(null);
+                    }
+                  }}
+                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 shadow-sm disabled:opacity-50 transition-colors"
+                >
+                  {confirmingDropMove ? 'กำลังย้ายเวลา...' : '✓ ยืนยันการเปลี่ยน'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
