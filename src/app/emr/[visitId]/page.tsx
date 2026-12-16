@@ -247,7 +247,17 @@ export default function ClinicalExamEmrPage() {
     fetch('/api/ortho/packages', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.packages) setOrthoPackages(data.packages);
+        if (data?.packages) {
+          setOrthoPackages(data.packages);
+          if (data.packages.length > 0) {
+            const first = data.packages[0];
+            setSelectedOrthoPkgId(first.id);
+            setOrthoPrice(String(first.totalAmount));
+            setOrthoDownPayment(String(first.downPayment));
+            setOrthoInstallmentCount(String(first.installmentCount));
+            setOrthoInstallmentAmount(String(first.installmentAmount));
+          }
+        }
       })
       .catch(() => {});
   }, []);
@@ -1031,7 +1041,7 @@ export default function ClinicalExamEmrPage() {
               onClick={() => setRightTab('ORTHO')}
               className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
                 rightTab === 'ORTHO'
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm'
+                  ? 'bg-gradient-to-r from-sky-600 to-teal-600 text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50'
               }`}
             >
@@ -1039,7 +1049,7 @@ export default function ClinicalExamEmrPage() {
               {patientOrthoPackages.some((p) => p.status === 'ACTIVE') && (
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    rightTab === 'ORTHO' ? 'bg-amber-300' : 'bg-purple-500'
+                    rightTab === 'ORTHO' ? 'bg-amber-300' : 'bg-teal-500'
                   }`}
                 />
               )}
@@ -1173,7 +1183,7 @@ export default function ClinicalExamEmrPage() {
                       setOrthoError(null);
                     }}
                     className={`px-2.5 py-1 rounded-lg transition-all ${
-                      !customOrthoMode ? 'bg-white text-purple-900 shadow-xs' : 'text-slate-500'
+                      !customOrthoMode ? 'bg-white text-sky-900 shadow-xs' : 'text-slate-500'
                     }`}
                   >
                     แพ็กเกจคลินิก
@@ -1185,7 +1195,7 @@ export default function ClinicalExamEmrPage() {
                       setOrthoError(null);
                     }}
                     className={`px-2.5 py-1 rounded-lg transition-all ${
-                      customOrthoMode ? 'bg-white text-purple-900 shadow-xs' : 'text-slate-500'
+                      customOrthoMode ? 'bg-white text-sky-900 shadow-xs' : 'text-slate-500'
                     }`}
                   >
                     เฉพาะบุคคล
@@ -1214,17 +1224,17 @@ export default function ClinicalExamEmrPage() {
                   return (
                     <div
                       key={activePkg.id}
-                      className="p-4 rounded-2xl bg-gradient-to-br from-purple-50 to-indigo-50/70 border border-purple-200 space-y-3"
+                      className="p-4 rounded-2xl bg-gradient-to-br from-sky-50 to-teal-50/70 border border-teal-200 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="px-2 py-0.5 rounded-full bg-purple-600 text-white text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">
                             คอร์สจัดฟันปัจจุบัน
                           </span>
-                          <h4 className="text-sm font-extrabold text-purple-950 mt-1">
+                          <h4 className="text-sm font-extrabold text-slate-900 mt-1">
                             {activePkg.packageName}
                           </h4>
-                          <p className="text-[11px] text-purple-800">
+                          <p className="text-[11px] text-teal-900">
                             ยอดรวม {formatCurrency(activePkg.totalAmount)} • ชำระแล้ว{' '}
                             {formatCurrency(activePkg.paidAmount)} • คงเหลือ{' '}
                             <strong>{formatCurrency(activePkg.balanceDue)}</strong>
@@ -1243,30 +1253,30 @@ export default function ClinicalExamEmrPage() {
                           value={orthoAdjUpper}
                           onChange={(e) => setOrthoAdjUpper(e.target.value)}
                           placeholder="ลวดบน (เช่น .016 NiTi)"
-                          className="px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white"
+                          className="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-white"
                         />
                         <input
                           type="text"
                           value={orthoAdjLower}
                           onChange={(e) => setOrthoAdjLower(e.target.value)}
                           placeholder="ลวดล่าง (เช่น .016 SS)"
-                          className="px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white"
+                          className="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-white"
                         />
                         <input
                           type="text"
                           value={orthoAdjElastic}
                           onChange={(e) => setOrthoAdjElastic(e.target.value)}
                           placeholder="ยางดึงฟัน / สียาง"
-                          className="px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white"
+                          className="px-2.5 py-1.5 rounded-xl border border-teal-200 bg-white"
                         />
                         <div className="flex items-center gap-1.5">
                           <input
                             type="number"
                             value={orthoChargeInstallment}
                             onChange={(e) => setOrthoChargeInstallment(e.target.value)}
-                            className="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white font-mono font-bold text-right"
+                            className="w-full px-2.5 py-1.5 rounded-xl border border-teal-200 bg-white font-mono font-bold text-right"
                           />
-                          <span className="text-[11px] text-purple-800 shrink-0">บาท</span>
+                          <span className="text-[11px] text-teal-900 shrink-0">บาท</span>
                         </div>
                       </div>
 
@@ -1275,7 +1285,7 @@ export default function ClinicalExamEmrPage() {
                         value={orthoAdjNotes}
                         onChange={(e) => setOrthoAdjNotes(e.target.value)}
                         placeholder="รายละเอียดการปรับเครื่องมือ..."
-                        className="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white text-xs"
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-teal-200 bg-white text-xs"
                       />
 
                       <button
@@ -1316,7 +1326,7 @@ export default function ClinicalExamEmrPage() {
                             setOrthoLoading(false);
                           }
                         }}
-                        className="w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
+                        className="w-full py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
                       >
                         {orthoLoading
                           ? 'กำลังบันทึก...'
@@ -1360,26 +1370,33 @@ export default function ClinicalExamEmrPage() {
                               setOrthoInstallmentCount(String(p.installmentCount));
                               setOrthoInstallmentAmount(String(p.installmentAmount));
                             }}
-                            className={`p-3 rounded-2xl border text-left transition-all ${
+                            className={`p-3.5 rounded-2xl border text-left transition-all relative ${
                               active
-                                ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white border-transparent shadow-md ring-2 ring-purple-200'
-                                : 'bg-slate-50 hover:bg-white text-slate-800 border-slate-200 hover:border-purple-300'
+                                ? 'bg-gradient-to-br from-sky-600 to-teal-600 text-white border-transparent shadow-md ring-2 ring-sky-200'
+                                : 'bg-sky-50/40 hover:bg-white text-slate-800 border-slate-200 border-l-4 border-l-teal-500 hover:border-sky-300'
                             }`}
                           >
-                            <div className="text-xs font-extrabold leading-snug">{p.name}</div>
+                            <div className="flex items-start justify-between gap-1.5">
+                              <div className="text-xs font-extrabold leading-snug">{p.name}</div>
+                              {active && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[9px] font-bold shrink-0">
+                                  เลือกอยู่
+                                </span>
+                              )}
+                            </div>
                             <div
-                              className={`text-[11px] font-mono font-bold mt-1 ${
-                                active ? 'text-purple-100' : 'text-purple-700'
+                              className={`text-sm font-mono font-black mt-1.5 ${
+                                active ? 'text-white' : 'text-sky-700'
                               }`}
                             >
-                              {Number(p.totalAmount).toLocaleString()} บาท
+                              {Number(p.totalAmount).toLocaleString()} ฿
                             </div>
                             <div
                               className={`text-[10px] mt-0.5 ${
-                                active ? 'text-purple-200' : 'text-slate-500'
+                                active ? 'text-sky-100' : 'text-slate-500'
                               }`}
                             >
-                              ดาวน์ {Number(p.downPayment).toLocaleString()} • {p.installmentCount} งวด
+                              ดาวน์ {Number(p.downPayment).toLocaleString()} ฿ • {p.installmentCount} งวด
                             </div>
                           </button>
                         );
@@ -1389,7 +1406,7 @@ export default function ClinicalExamEmrPage() {
                 )}
 
                 {/* Summary & Editable Pricing Strip */}
-                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-sky-50/80 to-purple-50/80 border border-slate-200 space-y-2.5">
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-sky-50/90 to-teal-50/70 border border-sky-200/80 space-y-2.5">
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
@@ -1463,7 +1480,7 @@ export default function ClinicalExamEmrPage() {
                               : tag
                           )
                         }
-                        className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-purple-50 text-slate-600 hover:text-purple-800 border border-slate-200 text-[10px] font-semibold"
+                        className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-800 border border-slate-200 text-[10px] font-semibold"
                       >
                         + {tag}
                       </button>
@@ -1474,7 +1491,7 @@ export default function ClinicalExamEmrPage() {
                     value={orthoPkgNotes}
                     onChange={(e) => setOrthoPkgNotes(e.target.value)}
                     placeholder="บันทึกโน้ตเพิ่มเติมสำหรับคอร์สจัดฟัน เช่น เงื่อนไขพิเศษ, แผนถอนฟัน..."
-                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
 
@@ -1483,7 +1500,7 @@ export default function ClinicalExamEmrPage() {
                     type="checkbox"
                     checked={chargeDownPaymentToday}
                     onChange={(e) => setChargeDownPaymentToday(e.target.checked)}
-                    className="rounded border-slate-300 text-purple-600"
+                    className="rounded border-slate-300 text-sky-600"
                   />
                   <span>
                     เพิ่มยอดเงินดาวน์ ({Number(orthoDownPayment || 0).toLocaleString()} บาท) เข้าบิลวันนี้ทันที
@@ -1547,7 +1564,7 @@ export default function ClinicalExamEmrPage() {
                       setOrthoLoading(false);
                     }
                   }}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm disabled:opacity-50 transition-all"
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 text-white text-xs font-bold shadow-sm disabled:opacity-50 transition-all"
                 >
                   {orthoLoading ? 'กำลังเริ่มแพ็กเกจ...' : '✓ เริ่มแพ็กเกจจัดฟัน'}
                 </button>
@@ -1747,52 +1764,54 @@ export default function ClinicalExamEmrPage() {
           )}
 
           {/* Always-visible Daily Billing Summary Across All Tabs */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-slate-800">
-                สรุปรายการค่ารักษาวันนี้ ({visit.treatmentItems?.length || 0} รายการ):
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div className="px-4 py-3 bg-gradient-to-r from-sky-900 via-teal-900 to-slate-900 text-white flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold">
+                สรุปรายการค่ารักษาวันนี้ ({visit.treatmentItems?.length || 0} รายการ)
               </span>
-              <span className="text-sm font-black font-mono text-emerald-700">
+              <span className="text-sm font-black font-mono text-emerald-300">
                 รวม{' '}
                 {formatCurrency(
                   (visit.treatmentItems || []).reduce((s: number, i: any) => s + i.netAmount, 0)
                 )}
               </span>
             </div>
-            {visit.treatmentItems && visit.treatmentItems.length === 0 ? (
-              <p className="text-xs text-slate-400 italic py-1">
-                ยังไม่มีรายการค่ารักษา/ยาในบิลวันนี้
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100 bg-slate-50 rounded-xl border border-slate-200 px-3">
-                {visit.treatmentItems.map((item: any) => (
-                  <div key={item.id} className="py-2 flex items-center justify-between text-xs">
-                    <div>
-                      <span className="font-bold text-slate-900">
-                        {item.procedureName} {item.toothNumber ? `(ซี่ #${item.toothNumber})` : ''}
-                      </span>
-                      <span className="block text-[10px] text-sky-700 font-mono">
-                        ค่ามือหมอ (DF {item.dfRate}%): {formatCurrency(item.dfFinal)}
-                      </span>
+            <div className="p-4">
+              {visit.treatmentItems && visit.treatmentItems.length === 0 ? (
+                <p className="text-xs text-slate-400 italic py-1 text-center">
+                  ยังไม่มีรายการค่ารักษา/ยาในบิลวันนี้
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 bg-slate-50/70 rounded-xl border border-slate-200 px-3">
+                  {visit.treatmentItems.map((item: any) => (
+                    <div key={item.id} className="py-2.5 flex items-center justify-between text-xs">
+                      <div>
+                        <span className="font-bold text-slate-900">
+                          {item.procedureName} {item.toothNumber ? `(ซี่ #${item.toothNumber})` : ''}
+                        </span>
+                        <span className="block text-[10px] text-sky-700 font-mono">
+                          ค่ามือหมอ (DF {item.dfRate}%): {formatCurrency(item.dfFinal)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="font-mono font-bold text-slate-900">
+                          {formatCurrency(item.netAmount)}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={procLoading}
+                          onClick={() => handleDeleteProcedure(item.id)}
+                          title="ลบรายการนี้"
+                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition-colors"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono font-bold text-slate-900">
-                        {formatCurrency(item.netAmount)}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={procLoading}
-                        onClick={() => handleDeleteProcedure(item.id)}
-                        title="ลบรายการนี้"
-                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition-colors"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
