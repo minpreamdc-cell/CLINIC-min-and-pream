@@ -211,6 +211,7 @@ export default function ClinicalExamEmrPage() {
   const [orthoLoading, setOrthoLoading] = useState<boolean>(false);
   const [orthoMessage, setOrthoMessage] = useState<string | null>(null);
   const [orthoError, setOrthoError] = useState<string | null>(null);
+  const [orthoPkgNotes, setOrthoPkgNotes] = useState<string>('');
   const [drugOptions, setDrugOptions] = useState<{ name: string; defaultDosage?: string }[]>(STANDARD_DRUG_PRESETS);
   const [isDrugDropdownOpen, setIsDrugDropdownOpen] = useState(false);
   const drugDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -1149,69 +1150,46 @@ export default function ClinicalExamEmrPage() {
                 </button>
               </form>
             </details>
-
-            {/* Treatment Items List */}
-            <div className="border-t border-slate-100 pt-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-700">
-                  รายการหัตถการที่ทำในวันนี้ ({visit.treatmentItems?.length || 0} รายการ):
-                </span>
-                <span className="text-sm font-black font-mono text-emerald-700">
-                  รวม{' '}
-                  {formatCurrency(
-                    (visit.treatmentItems || []).reduce((s: number, i: any) => s + i.netAmount, 0)
-                  )}
-                </span>
-              </div>
-              {visit.treatmentItems && visit.treatmentItems.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-2">
-                  ยังไม่มีรายการ (กดปุ่มหัตถการสีๆ ด้านบนเพื่อเพิ่มได้เลย)
-                </p>
-              ) : (
-                <div className="divide-y divide-slate-100 bg-slate-50 rounded-xl border border-slate-200 px-3">
-                  {visit.treatmentItems.map((item: any) => (
-                    <div key={item.id} className="py-2.5 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="font-bold text-slate-900">
-                          {item.procedureName} {item.toothNumber ? `(ซี่ #${item.toothNumber})` : ''}
-                        </span>
-                        <span className="block text-[10px] text-sky-700 font-mono">
-                          ค่ามือหมอ (DF {item.dfRate}%): {formatCurrency(item.dfFinal)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-mono font-bold text-slate-900">
-                          {formatCurrency(item.netAmount)}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={procLoading}
-                          onClick={() => handleDeleteProcedure(item.id)}
-                          title="ลบรายการนี้"
-                          className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition-colors"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
           )}
 
-          {/* TAB 2: ORTHO PACKAGES */}
+          {/* TAB 2: ORTHO PACKAGES (Clinic Signature Design) */}
           {rightTab === 'ORTHO' && (
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-800">
-                    แพ็กเกจจัดฟัน (Orthodontic Package)
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    คอร์ส &amp; แพ็กเกจจัดฟัน
                   </h3>
-                  <p className="text-[11px] text-slate-400">
-                    เริ่มแพ็กเกจจัดฟัน ปรับราคาเฉพาะบุคคล หรือบันทึกปรับเครื่องมือรายเดือน
+                  <p className="text-[11px] text-slate-500">
+                    เลือกแพ็กเกจ ปรับเงื่อนไขเฉพาะบุคคล บันทึกโน้ต และคิดค่างวดเข้าบิลได้ทันที
                   </p>
+                </div>
+                <div className="flex bg-slate-100 p-0.5 rounded-xl text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomOrthoMode(false);
+                      setOrthoError(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg transition-all ${
+                      !customOrthoMode ? 'bg-white text-purple-900 shadow-xs' : 'text-slate-500'
+                    }`}
+                  >
+                    แพ็กเกจคลินิก
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomOrthoMode(true);
+                      setOrthoError(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg transition-all ${
+                      customOrthoMode ? 'bg-white text-purple-900 shadow-xs' : 'text-slate-500'
+                    }`}
+                  >
+                    เฉพาะบุคคล
+                  </button>
                 </div>
               </div>
 
@@ -1236,7 +1214,7 @@ export default function ClinicalExamEmrPage() {
                   return (
                     <div
                       key={activePkg.id}
-                      className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-3"
+                      className="p-4 rounded-2xl bg-gradient-to-br from-purple-50 to-indigo-50/70 border border-purple-200 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -1251,6 +1229,11 @@ export default function ClinicalExamEmrPage() {
                             {formatCurrency(activePkg.paidAmount)} • คงเหลือ{' '}
                             <strong>{formatCurrency(activePkg.balanceDue)}</strong>
                           </p>
+                          {activePkg.notes && (
+                            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 mt-1.5">
+                              📝 โน้ต: {activePkg.notes}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -1343,27 +1326,11 @@ export default function ClinicalExamEmrPage() {
                   );
                 })}
 
-              {/* Start New / Custom Ortho Package */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-slate-800">
-                    {customOrthoMode ? 'สร้างแพ็กเกจเฉพาะบุคคล' : 'เลือกแพ็กเกจจัดฟัน'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomOrthoMode((prev) => !prev);
-                      setOrthoError(null);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold"
-                  >
-                    {customOrthoMode ? 'เลือกจากแพ็กเกจมาตรฐาน' : 'สร้างแพ็กเกจเฉพาะบุคคล'}
-                  </button>
-                </div>
-
+              {/* Start New / Custom Ortho Package (Visual Card Style) */}
+              <div className="space-y-3">
                 {customOrthoMode ? (
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
                       ชื่อแพ็กเกจเฉพาะบุคคล
                     </label>
                     <input
@@ -1371,98 +1338,156 @@ export default function ClinicalExamEmrPage() {
                       value={customOrthoName}
                       onChange={(e) => setCustomOrthoName(e.target.value)}
                       placeholder="เช่น จัดฟันโลหะเคสพิเศษ (คุณ...)"
-                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
                     />
                   </div>
                 ) : (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      แพ็กเกจจัดฟัน
-                    </label>
-                    <select
-                      value={selectedOrthoPkgId}
-                      onChange={(e) => {
-                        const id = e.target.value;
-                        setSelectedOrthoPkgId(id);
-                        const found = orthoPackages.find((p) => p.id === id);
-                        if (found) {
-                          setOrthoPrice(String(found.totalAmount));
-                          setOrthoDownPayment(String(found.downPayment));
-                          setOrthoInstallmentCount(String(found.installmentCount));
-                          setOrthoInstallmentAmount(String(found.installmentAmount));
-                        }
-                      }}
-                      className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white"
-                    >
-                      <option value="">-- กรุณาเลือกแพ็กเกจจัดฟัน --</option>
-                      {orthoPackages.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({Number(p.totalAmount).toLocaleString()} บาท)
-                        </option>
-                      ))}
-                    </select>
+                  <div className="space-y-2">
+                    <span className="block text-[11px] font-bold text-slate-700">
+                      เลือกแพ็กเกจจัดฟัน (คลิกที่การ์ด):
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {orthoPackages.map((p) => {
+                        const active = selectedOrthoPkgId === p.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedOrthoPkgId(p.id);
+                              setOrthoPrice(String(p.totalAmount));
+                              setOrthoDownPayment(String(p.downPayment));
+                              setOrthoInstallmentCount(String(p.installmentCount));
+                              setOrthoInstallmentAmount(String(p.installmentAmount));
+                            }}
+                            className={`p-3 rounded-2xl border text-left transition-all ${
+                              active
+                                ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white border-transparent shadow-md ring-2 ring-purple-200'
+                                : 'bg-slate-50 hover:bg-white text-slate-800 border-slate-200 hover:border-purple-300'
+                            }`}
+                          >
+                            <div className="text-xs font-extrabold leading-snug">{p.name}</div>
+                            <div
+                              className={`text-[11px] font-mono font-bold mt-1 ${
+                                active ? 'text-purple-100' : 'text-purple-700'
+                              }`}
+                            >
+                              {Number(p.totalAmount).toLocaleString()} บาท
+                            </div>
+                            <div
+                              className={`text-[10px] mt-0.5 ${
+                                active ? 'text-purple-200' : 'text-slate-500'
+                              }`}
+                            >
+                              ดาวน์ {Number(p.downPayment).toLocaleString()} • {p.installmentCount} งวด
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      ราคาแพ็กเกจ (บาท)
-                    </label>
-                    <input
-                      type="number"
-                      value={orthoPrice}
-                      onChange={(e) => setOrthoPrice(e.target.value)}
-                      placeholder="เช่น 38000"
-                      className="w-full px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
-                    />
+                {/* Summary & Editable Pricing Strip */}
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-sky-50/80 to-purple-50/80 border border-slate-200 space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                        ราคาแพ็กเกจ (บาท)
+                      </label>
+                      <input
+                        type="number"
+                        value={orthoPrice}
+                        onChange={(e) => setOrthoPrice(e.target.value)}
+                        placeholder="เช่น 38000"
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                        เงินดาวน์ (บาท)
+                      </label>
+                      <input
+                        type="number"
+                        value={orthoDownPayment}
+                        onChange={(e) => setOrthoDownPayment(e.target.value)}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                        จำนวนงวด
+                      </label>
+                      <input
+                        type="number"
+                        value={orthoInstallmentCount}
+                        onChange={(e) => setOrthoInstallmentCount(e.target.value)}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                        ผ่อนงวดละ (บาท)
+                      </label>
+                      <input
+                        type="number"
+                        value={orthoInstallmentAmount}
+                        onChange={(e) => setOrthoInstallmentAmount(e.target.value)}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      เงินดาวน์ (บาท)
-                    </label>
-                    <input
-                      type="number"
-                      value={orthoDownPayment}
-                      onChange={(e) => setOrthoDownPayment(e.target.value)}
-                      className="w-full px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      จำนวนงวด
-                    </label>
-                    <input
-                      type="number"
-                      value={orthoInstallmentCount}
-                      onChange={(e) => setOrthoInstallmentCount(e.target.value)}
-                      className="w-full px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      ผ่อนงวดละ (บาท)
-                    </label>
-                    <input
-                      type="number"
-                      value={orthoInstallmentAmount}
-                      onChange={(e) => setOrthoInstallmentAmount(e.target.value)}
-                      className="w-full px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
-                    />
-                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    * ราคาแพ็กเกจและงวดผ่อนสามารถปรับเปลี่ยนได้ตามแพทย์กำหนด
+                  </p>
                 </div>
-                <p className="text-[10px] text-slate-500">
-                  ราคาแพ็กเกจสามารถเปลี่ยนแปลงได้ตามแพทย์กำหนด
-                </p>
+
+                {/* Note for Ortho Package */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-slate-700">
+                      โน้ต / หมายเหตุแพ็กเกจจัดฟัน
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['ติดเครื่องมือบนก่อน', 'รอเคลียร์ช่องปาก', 'แบ่งจ่ายเงินดาวน์'].map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() =>
+                          setOrthoPkgNotes((prev) =>
+                            prev.trim()
+                              ? prev.includes(tag)
+                                ? prev
+                                : `${prev.trim()} • ${tag}`
+                              : tag
+                          )
+                        }
+                        className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-purple-50 text-slate-600 hover:text-purple-800 border border-slate-200 text-[10px] font-semibold"
+                      >
+                        + {tag}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={orthoPkgNotes}
+                    onChange={(e) => setOrthoPkgNotes(e.target.value)}
+                    placeholder="บันทึกโน้ตเพิ่มเติมสำหรับคอร์สจัดฟัน เช่น เงื่อนไขพิเศษ, แผนถอนฟัน..."
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                </div>
 
                 <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={chargeDownPaymentToday}
                     onChange={(e) => setChargeDownPaymentToday(e.target.checked)}
-                    className="rounded border-slate-300 text-sky-600"
+                    className="rounded border-slate-300 text-purple-600"
                   />
-                  <span>เพิ่มยอดเงินดาวน์ ({Number(orthoDownPayment || 0).toLocaleString()} บาท) เข้าบิลวันนี้ทันที</span>
+                  <span>
+                    เพิ่มยอดเงินดาวน์ ({Number(orthoDownPayment || 0).toLocaleString()} บาท) เข้าบิลวันนี้ทันที
+                  </span>
                 </label>
 
                 <button
@@ -1496,6 +1521,7 @@ export default function ClinicalExamEmrPage() {
                           customInstallmentAmount: orthoInstallmentAmount
                             ? Number(orthoInstallmentAmount)
                             : undefined,
+                          notes: orthoPkgNotes.trim() || undefined,
                         }),
                       });
                       const data = await res.json();
@@ -1513,6 +1539,7 @@ export default function ClinicalExamEmrPage() {
                       setOrthoMessage('เริ่มแพ็กเกจจัดฟันให้คนไข้เรียบร้อยแล้ว');
                       setCustomOrthoMode(false);
                       setCustomOrthoName('');
+                      setOrthoPkgNotes('');
                       await fetchPatientOrtho();
                     } catch (err: any) {
                       setOrthoError(err?.message || 'ไม่สามารถเริ่มแพ็กเกจได้');
@@ -1520,9 +1547,9 @@ export default function ClinicalExamEmrPage() {
                       setOrthoLoading(false);
                     }
                   }}
-                  className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm disabled:opacity-50 transition-all"
                 >
-                  {orthoLoading ? 'กำลังเริ่มแพ็กเกจ...' : 'เริ่มแพ็กเกจ'}
+                  {orthoLoading ? 'กำลังเริ่มแพ็กเกจ...' : '✓ เริ่มแพ็กเกจจัดฟัน'}
                 </button>
               </div>
             </div>
@@ -1718,6 +1745,55 @@ export default function ClinicalExamEmrPage() {
             </div>
           </div>
           )}
+
+          {/* Always-visible Daily Billing Summary Across All Tabs */}
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-slate-800">
+                สรุปรายการค่ารักษาวันนี้ ({visit.treatmentItems?.length || 0} รายการ):
+              </span>
+              <span className="text-sm font-black font-mono text-emerald-700">
+                รวม{' '}
+                {formatCurrency(
+                  (visit.treatmentItems || []).reduce((s: number, i: any) => s + i.netAmount, 0)
+                )}
+              </span>
+            </div>
+            {visit.treatmentItems && visit.treatmentItems.length === 0 ? (
+              <p className="text-xs text-slate-400 italic py-1">
+                ยังไม่มีรายการค่ารักษา/ยาในบิลวันนี้
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 bg-slate-50 rounded-xl border border-slate-200 px-3">
+                {visit.treatmentItems.map((item: any) => (
+                  <div key={item.id} className="py-2 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-bold text-slate-900">
+                        {item.procedureName} {item.toothNumber ? `(ซี่ #${item.toothNumber})` : ''}
+                      </span>
+                      <span className="block text-[10px] text-sky-700 font-mono">
+                        ค่ามือหมอ (DF {item.dfRate}%): {formatCurrency(item.dfFinal)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-mono font-bold text-slate-900">
+                        {formatCurrency(item.netAmount)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={procLoading}
+                        onClick={() => handleDeleteProcedure(item.id)}
+                        title="ลบรายการนี้"
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition-colors"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
