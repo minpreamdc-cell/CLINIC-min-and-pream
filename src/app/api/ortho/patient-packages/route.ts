@@ -34,7 +34,23 @@ export async function POST(req: NextRequest) {
   try {
     const user = await getCurrentUser();
     const body = await req.json();
-    const { action, patientId, packageId, notes, patientOrthoPackageId, upperArchWire, lowerArchWire, elasticNotes, procedureNotes, nextVisitTarget } = body;
+    const {
+      action,
+      patientId,
+      packageId,
+      notes,
+      patientOrthoPackageId,
+      upperArchWire,
+      lowerArchWire,
+      elasticNotes,
+      procedureNotes,
+      nextVisitTarget,
+      customName,
+      customTotalAmount,
+      customDownPayment,
+      customInstallmentCount,
+      customInstallmentAmount,
+    } = body;
 
     // 1. Record Adjustment Log
     if (action === 'ADJUSTMENT_LOG') {
@@ -57,39 +73,82 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, log });
     }
 
-    // 2. Assign package to patient
-    if (!patientId || !packageId) {
-      return NextResponse.json({ error: 'patientId and packageId are required' }, { status: 400 });
+    // 2. Assign package to patient (from template or custom package)
+    if (!patientId) {
+      return NextResponse.json({ error: 'patientId is required' }, { status: 400 });
     }
 
-    const masterPkg = await prisma.orthoPackage.findUnique({ where: { id: packageId } });
-    if (!masterPkg) {
-      return NextResponse.json({ error: 'ไม่พบแพ็กเกจจัดฟัน' }, { status: 404 });
+    let masterPkg: any = null;
+    if (packageId) {
+      masterPkg = await prisma.orthoPackage.findUnique({ where: { id: packageId } });
+      if (!masterPkg) {
+        return NextResponse.json({ error: 'ไม่พบแพ็กเกจจัดฟัน' }, { status: 404 });
+      }
+    } else if (!customName || !customTotalAmount) {
+      return NextResponse.json(
+        { error: 'กรุณาเลือกแพ็กเกจหรือระบุชื่อและราคาแพ็กเกจเฉพาะบุคคล' },
+        { status: 400 }
+      );
     }
+
+    const finalName = customName?.trim() || masterPkg.name;
+    const finalTotal =
+      customTotalAmount !== undefined && customTotalAmount !== ''
+        ? Number(customTotalAmount)
+        : masterPkg.totalAmount;
+    const finalDownPayment =
+      customDownPayment !== undefined && customDownPayment !== ''
+        ? Number(customDownPayment)
+        : masterPkg?.downPayment ?? 0;
+    const finalInstallmentCount =
+      customInstallmentCount !== undefined && customInstallmentCount !== ''
+        ? Math.max(1, Number(customInstallmentCount))
+        : masterPkg?.installmentCount ?? 12;
+    const finalInstallmentAmount =
+      customInstallmentAmount !== undefined && customInstallmentAmount !== ''
+        ? Number(customInstallmentAmount)
+        : masterPkg?.installmentAmount ??
+          Math.max(0, Math.round((finalTotal - finalDownPayment) / finalInstallmentCount));
 
     const result = await prisma.$transaction(async (tx) => {
+      let resolvedPackageId = masterPkg?.id;
+      if (!resolvedPackageId) {
+        const customMaster = await tx.orthoPackage.create({
+          data: {
+            name: finalName,
+            totalAmount: finalTotal,
+            downPayment: finalDownPayment,
+            installmentCount: finalInstallmentCount,
+            installmentAmount: finalInstallmentAmount,
+            description: 'แพ็กเกจเฉพาะบุคคล',
+            isActive: false,
+          },
+        });
+        resolvedPackageId = customMaster.id;
+      }
+
       // Create snapshot package
       const patientPkg = await tx.patientOrthoPackage.create({
         data: {
           patientId,
-          packageId: masterPkg.id,
-          packageName: masterPkg.name,
-          totalAmount: masterPkg.totalAmount,
-          downPayment: masterPkg.downPayment,
+          packageId: resolvedPackageId,
+          packageName: finalName,
+          totalAmount: finalTotal,
+          downPayment: finalDownPayment,
           paidAmount: 0,
-          balanceDue: masterPkg.totalAmount,
+          balanceDue: finalTotal,
           status: 'ACTIVE',
           notes: notes || null,
         },
       });
 
       // Generate planned installment entries
-      for (let i = 1; i <= masterPkg.installmentCount; i++) {
+      for (let i = 1; i <= finalInstallmentCount; i++) {
         await tx.orthoInstallment.create({
           data: {
             patientOrthoPackageId: patientPkg.id,
             installmentNo: i,
-            plannedAmount: masterPkg.installmentAmount,
+            plannedAmount: finalInstallmentAmount,
             paidAmount: 0,
             status: 'PENDING',
           },

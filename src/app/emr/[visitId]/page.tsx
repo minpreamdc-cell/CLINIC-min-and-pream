@@ -190,6 +190,27 @@ export default function ClinicalExamEmrPage() {
   const [savingEmr, setSavingEmr] = useState(false);
   const [isNextVisitModalOpen, setIsNextVisitModalOpen] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState<string>('');
+  const [rightTab, setRightTab] = useState<'TREATMENT' | 'ORTHO' | 'MEDICATION'>('TREATMENT');
+
+  // Ortho Package State
+  const [orthoPackages, setOrthoPackages] = useState<any[]>([]);
+  const [patientOrthoPackages, setPatientOrthoPackages] = useState<any[]>([]);
+  const [selectedOrthoPkgId, setSelectedOrthoPkgId] = useState<string>('');
+  const [customOrthoMode, setCustomOrthoMode] = useState<boolean>(false);
+  const [customOrthoName, setCustomOrthoName] = useState<string>('');
+  const [orthoPrice, setOrthoPrice] = useState<string>('');
+  const [orthoDownPayment, setOrthoDownPayment] = useState<string>('5000');
+  const [orthoInstallmentCount, setOrthoInstallmentCount] = useState<string>('24');
+  const [orthoInstallmentAmount, setOrthoInstallmentAmount] = useState<string>('1500');
+  const [chargeDownPaymentToday, setChargeDownPaymentToday] = useState<boolean>(true);
+  const [orthoAdjUpper, setOrthoAdjUpper] = useState<string>('');
+  const [orthoAdjLower, setOrthoAdjLower] = useState<string>('');
+  const [orthoAdjElastic, setOrthoAdjElastic] = useState<string>('');
+  const [orthoAdjNotes, setOrthoAdjNotes] = useState<string>('ปรับเครื่องมือจัดฟันประจำเดือน');
+  const [orthoChargeInstallment, setOrthoChargeInstallment] = useState<string>('1500');
+  const [orthoLoading, setOrthoLoading] = useState<boolean>(false);
+  const [orthoMessage, setOrthoMessage] = useState<string | null>(null);
+  const [orthoError, setOrthoError] = useState<string | null>(null);
   const [drugOptions, setDrugOptions] = useState<{ name: string; defaultDosage?: string }[]>(STANDARD_DRUG_PRESETS);
   const [isDrugDropdownOpen, setIsDrugDropdownOpen] = useState(false);
   const drugDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -222,7 +243,38 @@ export default function ClinicalExamEmrPage() {
         }
       })
       .catch(() => {});
+    fetch('/api/ortho/packages', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.packages) setOrthoPackages(data.packages);
+      })
+      .catch(() => {});
   }, []);
+
+  const fetchPatientOrtho = async (patientIdToLoad?: string) => {
+    const pid = patientIdToLoad || visit?.patientId;
+    if (!pid) return;
+    try {
+      const res = await fetch(`/api/ortho/patient-packages?patientId=${pid}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data?.patientPackages) {
+        setPatientOrthoPackages(data.patientPackages);
+        const activePkg = data.patientPackages.find((p: any) => p.status === 'ACTIVE');
+        if (activePkg) {
+          const nextInst = activePkg.installments?.find((inst: any) => inst.status === 'PENDING');
+          if (nextInst?.plannedAmount) {
+            setOrthoChargeInstallment(String(nextInst.plannedAmount));
+          }
+        }
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (visit?.patientId) {
+      fetchPatientOrtho(visit.patientId);
+    }
+  }, [visit?.patientId]);
 
   useEffect(() => {
     if (!isDrugDropdownOpen) return;
@@ -949,9 +1001,74 @@ export default function ClinicalExamEmrPage() {
           />
         </div>
 
-        {/* Right Column (5 cols): 1-Click Procedures & 1-Click Prescription Sets */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* 1-CLICK TREATMENT ITEMS */}
+        {/* Right Column (5 cols): Tabbed Treatment / Ortho Package / Medication */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* 3-Tab Switcher */}
+          <div className="bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 grid grid-cols-3 gap-1.5 text-xs font-extrabold">
+            <button
+              type="button"
+              onClick={() => setRightTab('TREATMENT')}
+              className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+                rightTab === 'TREATMENT'
+                  ? 'bg-gradient-to-r from-sky-600 to-teal-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>การรักษา</span>
+              {visit.treatmentItems?.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                    rightTab === 'TREATMENT' ? 'bg-white/25 text-white' : 'bg-sky-100 text-sky-800'
+                  }`}
+                >
+                  {visit.treatmentItems.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('ORTHO')}
+              className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+                rightTab === 'ORTHO'
+                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>แพ็กเกจจัดฟัน</span>
+              {patientOrthoPackages.some((p) => p.status === 'ACTIVE') && (
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    rightTab === 'ORTHO' ? 'bg-amber-300' : 'bg-purple-500'
+                  }`}
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('MEDICATION')}
+              className={`py-2.5 px-2 rounded-xl transition-all flex items-center justify-center gap-1.5 ${
+                rightTab === 'MEDICATION'
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>ยา และสินค้า</span>
+              {visit.prescriptionItems?.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                    rightTab === 'MEDICATION'
+                      ? 'bg-white/25 text-white'
+                      : 'bg-emerald-100 text-emerald-800'
+                  }`}
+                >
+                  {visit.prescriptionItems.length}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* TAB 1: TREATMENT ITEMS */}
+          {rightTab === 'TREATMENT' && (
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <h3 className="text-sm font-bold text-slate-800">
@@ -1082,8 +1199,337 @@ export default function ClinicalExamEmrPage() {
               )}
             </div>
           </div>
+          )}
 
-          {/* 1-CLICK PRESCRIPTION SETS & DRUG STICKER LABELS */}
+          {/* TAB 2: ORTHO PACKAGES */}
+          {rightTab === 'ORTHO' && (
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800">
+                    แพ็กเกจจัดฟัน (Orthodontic Package)
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    เริ่มแพ็กเกจจัดฟัน ปรับราคาเฉพาะบุคคล หรือบันทึกปรับเครื่องมือรายเดือน
+                  </p>
+                </div>
+              </div>
+
+              {orthoError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {orthoError}
+                </div>
+              )}
+              {orthoMessage && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                  {orthoMessage}
+                </div>
+              )}
+
+              {/* Active Ortho Package for this patient */}
+              {patientOrthoPackages
+                .filter((p) => p.status === 'ACTIVE')
+                .map((activePkg) => {
+                  const nextInst = activePkg.installments?.find(
+                    (inst: any) => inst.status === 'PENDING'
+                  );
+                  return (
+                    <div
+                      key={activePkg.id}
+                      className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="px-2 py-0.5 rounded-full bg-purple-600 text-white text-[10px] font-bold">
+                            คอร์สจัดฟันปัจจุบัน
+                          </span>
+                          <h4 className="text-sm font-extrabold text-purple-950 mt-1">
+                            {activePkg.packageName}
+                          </h4>
+                          <p className="text-[11px] text-purple-800">
+                            ยอดรวม {formatCurrency(activePkg.totalAmount)} • ชำระแล้ว{' '}
+                            {formatCurrency(activePkg.paidAmount)} • คงเหลือ{' '}
+                            <strong>{formatCurrency(activePkg.balanceDue)}</strong>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <input
+                          type="text"
+                          value={orthoAdjUpper}
+                          onChange={(e) => setOrthoAdjUpper(e.target.value)}
+                          placeholder="ลวดบน (เช่น .016 NiTi)"
+                          className="px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white"
+                        />
+                        <input
+                          type="text"
+                          value={orthoAdjLower}
+                          onChange={(e) => setOrthoAdjLower(e.target.value)}
+                          placeholder="ลวดล่าง (เช่น .016 SS)"
+                          className="px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white"
+                        />
+                        <input
+                          type="text"
+                          value={orthoAdjElastic}
+                          onChange={(e) => setOrthoAdjElastic(e.target.value)}
+                          placeholder="ยางดึงฟัน / สียาง"
+                          className="px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            value={orthoChargeInstallment}
+                            onChange={(e) => setOrthoChargeInstallment(e.target.value)}
+                            className="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white font-mono font-bold text-right"
+                          />
+                          <span className="text-[11px] text-purple-800 shrink-0">บาท</span>
+                        </div>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={orthoAdjNotes}
+                        onChange={(e) => setOrthoAdjNotes(e.target.value)}
+                        placeholder="รายละเอียดการปรับเครื่องมือ..."
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-purple-200 bg-white text-xs"
+                      />
+
+                      <button
+                        type="button"
+                        disabled={orthoLoading}
+                        onClick={async () => {
+                          setOrthoLoading(true);
+                          setOrthoError(null);
+                          setOrthoMessage(null);
+                          try {
+                            await fetch('/api/ortho/patient-packages', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                action: 'ADJUSTMENT_LOG',
+                                patientOrthoPackageId: activePkg.id,
+                                upperArchWire: orthoAdjUpper,
+                                lowerArchWire: orthoAdjLower,
+                                elasticNotes: orthoAdjElastic,
+                                procedureNotes: orthoAdjNotes,
+                              }),
+                            });
+                            const amt = Number(orthoChargeInstallment) || 0;
+                            if (amt > 0) {
+                              await handleQuickAddProcedure(
+                                'D70',
+                                `ปรับเครื่องมือจัดฟัน (${activePkg.packageName}${
+                                  nextInst ? ` งวดที่ ${nextInst.installmentNo}` : ''
+                                })`,
+                                amt
+                              );
+                            }
+                            setOrthoMessage('บันทึกปรับเครื่องมือและเพิ่มค่างวดเข้าบิลวันนี้แล้ว');
+                            await fetchPatientOrtho();
+                          } catch {
+                            setOrthoError('ไม่สามารถบันทึกข้อมูลจัดฟันได้');
+                          } finally {
+                            setOrthoLoading(false);
+                          }
+                        }}
+                        className="w-full py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
+                      >
+                        {orthoLoading
+                          ? 'กำลังบันทึก...'
+                          : '+ บันทึกปรับเครื่องมือ & คิดค่างวดเข้าบิลวันนี้'}
+                      </button>
+                    </div>
+                  );
+                })}
+
+              {/* Start New / Custom Ortho Package */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-slate-800">
+                    {customOrthoMode ? 'สร้างแพ็กเกจเฉพาะบุคคล' : 'เลือกแพ็กเกจจัดฟัน'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomOrthoMode((prev) => !prev);
+                      setOrthoError(null);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold"
+                  >
+                    {customOrthoMode ? 'เลือกจากแพ็กเกจมาตรฐาน' : 'สร้างแพ็กเกจเฉพาะบุคคล'}
+                  </button>
+                </div>
+
+                {customOrthoMode ? (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      ชื่อแพ็กเกจเฉพาะบุคคล
+                    </label>
+                    <input
+                      type="text"
+                      value={customOrthoName}
+                      onChange={(e) => setCustomOrthoName(e.target.value)}
+                      placeholder="เช่น จัดฟันโลหะเคสพิเศษ (คุณ...)"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      แพ็กเกจจัดฟัน
+                    </label>
+                    <select
+                      value={selectedOrthoPkgId}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        setSelectedOrthoPkgId(id);
+                        const found = orthoPackages.find((p) => p.id === id);
+                        if (found) {
+                          setOrthoPrice(String(found.totalAmount));
+                          setOrthoDownPayment(String(found.downPayment));
+                          setOrthoInstallmentCount(String(found.installmentCount));
+                          setOrthoInstallmentAmount(String(found.installmentAmount));
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl bg-white"
+                    >
+                      <option value="">-- กรุณาเลือกแพ็กเกจจัดฟัน --</option>
+                      {orthoPackages.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({Number(p.totalAmount).toLocaleString()} บาท)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      ราคาแพ็กเกจ (บาท)
+                    </label>
+                    <input
+                      type="number"
+                      value={orthoPrice}
+                      onChange={(e) => setOrthoPrice(e.target.value)}
+                      placeholder="เช่น 38000"
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      เงินดาวน์ (บาท)
+                    </label>
+                    <input
+                      type="number"
+                      value={orthoDownPayment}
+                      onChange={(e) => setOrthoDownPayment(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      จำนวนงวด
+                    </label>
+                    <input
+                      type="number"
+                      value={orthoInstallmentCount}
+                      onChange={(e) => setOrthoInstallmentCount(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      ผ่อนงวดละ (บาท)
+                    </label>
+                    <input
+                      type="number"
+                      value={orthoInstallmentAmount}
+                      onChange={(e) => setOrthoInstallmentAmount(e.target.value)}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-xl bg-white font-mono font-bold"
+                    />
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  ราคาแพ็กเกจสามารถเปลี่ยนแปลงได้ตามแพทย์กำหนด
+                </p>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={chargeDownPaymentToday}
+                    onChange={(e) => setChargeDownPaymentToday(e.target.checked)}
+                    className="rounded border-slate-300 text-sky-600"
+                  />
+                  <span>เพิ่มยอดเงินดาวน์ ({Number(orthoDownPayment || 0).toLocaleString()} บาท) เข้าบิลวันนี้ทันที</span>
+                </label>
+
+                <button
+                  type="button"
+                  disabled={orthoLoading}
+                  onClick={async () => {
+                    if (!customOrthoMode && !selectedOrthoPkgId) {
+                      setOrthoError('กรุณาเลือกแพ็กเกจจัดฟันก่อน');
+                      return;
+                    }
+                    if (customOrthoMode && (!customOrthoName.trim() || !orthoPrice)) {
+                      setOrthoError('กรุณาระบุชื่อและราคาแพ็กเกจเฉพาะบุคคล');
+                      return;
+                    }
+                    setOrthoLoading(true);
+                    setOrthoError(null);
+                    setOrthoMessage(null);
+                    try {
+                      const res = await fetch('/api/ortho/patient-packages', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          patientId: patient.id,
+                          packageId: customOrthoMode ? undefined : selectedOrthoPkgId,
+                          customName: customOrthoMode ? customOrthoName.trim() : undefined,
+                          customTotalAmount: orthoPrice ? Number(orthoPrice) : undefined,
+                          customDownPayment: orthoDownPayment ? Number(orthoDownPayment) : 0,
+                          customInstallmentCount: orthoInstallmentCount
+                            ? Number(orthoInstallmentCount)
+                            : 12,
+                          customInstallmentAmount: orthoInstallmentAmount
+                            ? Number(orthoInstallmentAmount)
+                            : undefined,
+                        }),
+                      });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || 'ไม่สามารถเริ่มแพ็กเกจได้');
+
+                      const dp = Number(orthoDownPayment || 0);
+                      if (chargeDownPaymentToday && dp > 0) {
+                        await handleQuickAddProcedure(
+                          'D70',
+                          `เริ่มแพ็กเกจจัดฟัน: ${data.patientPackage?.packageName || customOrthoName} (เงินดาวน์)`,
+                          dp
+                        );
+                      }
+
+                      setOrthoMessage('เริ่มแพ็กเกจจัดฟันให้คนไข้เรียบร้อยแล้ว');
+                      setCustomOrthoMode(false);
+                      setCustomOrthoName('');
+                      await fetchPatientOrtho();
+                    } catch (err: any) {
+                      setOrthoError(err?.message || 'ไม่สามารถเริ่มแพ็กเกจได้');
+                    } finally {
+                      setOrthoLoading(false);
+                    }
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
+                >
+                  {orthoLoading ? 'กำลังเริ่มแพ็กเกจ...' : 'เริ่มแพ็กเกจ'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: MEDICATION & PRODUCTS */}
+          {rightTab === 'MEDICATION' && (
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <div className="flex items-center gap-2">
@@ -1271,6 +1717,7 @@ export default function ClinicalExamEmrPage() {
               )}
             </div>
           </div>
+          )}
         </div>
       </div>
 
