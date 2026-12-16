@@ -1,8 +1,8 @@
 import { prisma } from '@/lib/prisma';
 
 /**
- * Generates the next patient code (DN) using 2-digit Buddhist Era year + 4-digit sequence.
- * Example for B.E. 2569 (2026): 690001, 690002, ...
+ * Generates the next patient code (DN) using DN- + 2-digit Buddhist Era year + 4-digit sequence.
+ * Example for B.E. 2569 (2026): DN-690001, DN-690002, ...
  */
 export async function generateNextPatientDn(): Promise<string> {
   const bangkokYearStr = new Intl.DateTimeFormat('en-US', {
@@ -14,13 +14,16 @@ export async function generateNextPatientDn(): Promise<string> {
 
   const existingThisYear = await prisma.patient.findMany({
     where: {
-      dn: { startsWith: beYear2 },
+      OR: [
+        { dn: { startsWith: `DN-${beYear2}` } },
+        { dn: { startsWith: beYear2 } },
+      ],
     },
     select: { dn: true },
   });
 
   let maxSeq = 0;
-  const pattern = new RegExp(`^${beYear2}(\\d{4})$`);
+  const pattern = new RegExp(`^(?:DN-)?${beYear2}(\\d{4})$`, 'i');
   for (const row of existingThisYear) {
     const match = (row.dn || '').trim().match(pattern);
     if (match) {
@@ -30,7 +33,7 @@ export async function generateNextPatientDn(): Promise<string> {
   }
 
   const nextSeq = maxSeq + 1;
-  const generatedDn = `${beYear2}${String(nextSeq).padStart(4, '0')}`;
+  const generatedDn = `DN-${beYear2}${String(nextSeq).padStart(4, '0')}`;
 
   await prisma.clinicSetting
     .update({
