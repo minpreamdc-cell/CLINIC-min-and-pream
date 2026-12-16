@@ -17,11 +17,13 @@ import {
   Coins,
   History,
   CheckCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import { formatThaiDate, formatThaiDateTime, formatCurrency, formatPatientFullName } from '@/lib/utils';
 import FdiToothChart from '@/components/FdiToothChart';
 import PatientClinicalDocsTab from '@/components/PatientClinicalDocsTab';
 import LineStatusBadge from '@/components/LineStatusBadge';
+import { PdpaConsentModal, parsePdpaFromNotes } from '@/components/PdpaConsentModal';
 
 export default function PatientProfilePage() {
   const params = useParams();
@@ -38,6 +40,7 @@ export default function PatientProfilePage() {
 
   // Deposit modal state
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+  const [isPdpaModalOpen, setIsPdpaModalOpen] = useState(false);
   const [depositAmount, setDepositAmount] = useState('');
   const [depositType, setDepositType] = useState<'RECEIVE' | 'REFUND'>('RECEIVE');
   const [depositMethod, setDepositMethod] = useState('TRANSFER');
@@ -288,6 +291,14 @@ export default function PatientProfilePage() {
                 {formatCurrency(patient.depositBalance)}
               </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setIsPdpaModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 shadow-sm transition-all flex items-center gap-1.5"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>พิมพ์ใบยินยอม PDPA</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -1057,6 +1068,19 @@ export default function PatientProfilePage() {
           </div>
         </div>
       )}
+
+      <PdpaConsentModal
+        isOpen={isPdpaModalOpen}
+        onClose={() => setIsPdpaModalOpen(false)}
+        patient={{
+          dn: patient.dn,
+          firstName: patient.firstName,
+          lastName: patient.lastName,
+          idCardNumber: patient.idCardNumber,
+          phone: patient.phone,
+        }}
+        consentStatus={parsePdpaFromNotes(patient.notes)}
+      />
     </div>
   );
 }

@@ -21,7 +21,9 @@ import {
   Upload,
   Clock,
   RotateCcw,
+  Printer,
 } from 'lucide-react';
+import { PdpaConsentModal } from './PdpaConsentModal';
 
 interface Props {
   isOpen: boolean;
@@ -99,6 +101,7 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
   const [pulse, setPulse] = useState('');
   const [bpHistory, setBpHistory] = useState<string[]>([]);
   const [restSecondsLeft, setRestSecondsLeft] = useState<number | null>(null);
+  const [showPdpaPrintModal, setShowPdpaPrintModal] = useState(false);
 
   useEffect(() => {
     if (restSecondsLeft === null || restSecondsLeft <= 0) return;
@@ -222,6 +225,8 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
     patientGroup: 'คนไข้ทั่วไป (Standard - 0%)',
     consentSigned: true,
     pdpaAccepted: true,
+    pdpaLineConsent: true,
+    pdpaPhotoConsent: false,
     notes: '',
   });
 
@@ -285,6 +290,11 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
       return;
     }
 
+    if (!formData.pdpaAccepted) {
+      setErrorMsg('กรุณาติ๊กยินยอมการเก็บและใช้ข้อมูลสุขภาพ (PDPA) เพื่อการรักษา ก่อนสร้างประวัติคนไข้');
+      return;
+    }
+
     setLoading(true);
     setErrorMsg(null);
 
@@ -318,6 +328,7 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
       formData.policyNumber ? `เลขกรมธรรม์/เลขบัตรสิทธิ: ${formData.policyNumber}` : '',
       formData.rightsCreditLimit ? `วงเงินสิทธิ: ${formData.rightsCreditLimit} บาท` : '',
       formData.hospitalRightBranch ? `รพ.ตามสิทธิ: ${formData.hospitalRightBranch}` : '',
+      `PDPA: ยินยอมรักษา=${formData.pdpaAccepted ? 'ยินยอม' : 'ไม่ยินยอม'} | แจ้งเตือนLINE=${formData.pdpaLineConsent ? 'ยินยอม' : 'ไม่ยินยอม'} | ภาพถ่าย=${formData.pdpaPhotoConsent ? 'ยินยอม' : 'ไม่ยินยอม'} | วันที่=${new Date().toISOString().slice(0, 10)}`,
       formData.notes,
     ]
       .filter(Boolean)
@@ -1478,19 +1489,56 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
                     />
                   </div>
 
-                  <div className="flex items-center justify-between pt-1 text-[11px] text-slate-600">
-                    <label className="flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={formData.pdpaAccepted}
-                        onChange={(e) => setFormData({ ...formData, pdpaAccepted: e.target.checked })}
-                        className="rounded text-sky-600"
-                      />
-                      <span>ยินยอม PDPA & ใบยินยอมรับการรักษา</span>
-                    </label>
-                    <span className="inline-flex items-center gap-1 text-sky-700 font-semibold">
-                      <Upload className="w-3 h-3" /> แนบเอกสารได้ในแฟ้ม
-                    </span>
+                  <div className="mt-1 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-900">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>ใบยินยอม PDPA (พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562)</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowPdpaPrintModal(true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100 transition-colors shrink-0"
+                      >
+                        <Printer className="w-3 h-3" />
+                        <span>ดู/พิมพ์ใบยินยอม (A4)</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 text-[11px] text-slate-700">
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.pdpaAccepted}
+                          onChange={(e) => setFormData({ ...formData, pdpaAccepted: e.target.checked })}
+                          className="mt-0.5 rounded text-emerald-600"
+                        />
+                        <span>
+                          <strong className="text-slate-900">ยินยอมเก็บและใช้ข้อมูลสุขภาพเพื่อการตรวจรักษา *</strong>
+                          <span className="text-rose-500 font-bold"> (จำเป็น)</span>
+                        </span>
+                      </label>
+
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.pdpaLineConsent}
+                          onChange={(e) => setFormData({ ...formData, pdpaLineConsent: e.target.checked })}
+                          className="mt-0.5 rounded text-emerald-600"
+                        />
+                        <span>ยินยอมรับแจ้งเตือนนัดหมาย / ติดตามอาการผ่าน LINE OA และโทรศัพท์</span>
+                      </label>
+
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.pdpaPhotoConsent}
+                          onChange={(e) => setFormData({ ...formData, pdpaPhotoConsent: e.target.checked })}
+                          className="mt-0.5 rounded text-emerald-600"
+                        />
+                        <span>ยินยอมให้บันทึกภาพถ่ายในช่องปากเพื่อวิเคราะห์ผล (ไม่เปิดเผยตัวตน)</span>
+                      </label>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1525,6 +1573,24 @@ export default function NewPatientModal({ isOpen, onClose, onSuccess, doctors }:
           </div>
         </div>
       </div>
+
+      <PdpaConsentModal
+        isOpen={showPdpaPrintModal}
+        onClose={() => setShowPdpaPrintModal(false)}
+        patient={{
+          dn: formData.dn,
+          firstName: formData.firstNameTh,
+          lastName: formData.lastNameTh,
+          nickname: formData.nickname,
+          idCardNumber: formData.idCardNumber,
+          phone: formData.phone,
+        }}
+        consentStatus={{
+          treatment: formData.pdpaAccepted,
+          lineNotify: formData.pdpaLineConsent,
+          clinicalPhoto: formData.pdpaPhotoConsent,
+        }}
+      />
     </div>
   );
 }

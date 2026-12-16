@@ -27,6 +27,7 @@ export default function PatientSelfBookingPortal() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [startTime, setStartTime] = useState('10:00');
   const [notes, setNotes] = useState('');
+  const [pdpaAccepted, setPdpaAccepted] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [bookMsg, setBookMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -48,9 +49,15 @@ export default function PatientSelfBookingPortal() {
 
   const handleBook = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!pdpaAccepted) {
+      setBookMsg({ type: 'err', text: 'กรุณาติ๊กยินยอมข้อกำหนด PDPA ก่อนยืนยันการจองนัด' });
+      return;
+    }
     setSubmitting(true);
     setBookMsg(null);
     try {
+      const pdpaNote = `PDPA: ยินยอมออนไลน์ (${new Date().toISOString().slice(0, 10)})`;
+      const finalNotes = [notes.trim(), pdpaNote].filter(Boolean).join(' | ');
       const res = await fetch('/api/portal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -62,7 +69,7 @@ export default function PatientSelfBookingPortal() {
           typeId,
           date,
           startTime,
-          notes,
+          notes: finalNotes,
         }),
       });
       const data = await res.json();
@@ -278,6 +285,19 @@ export default function PatientSelfBookingPortal() {
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl"
                   />
                 </div>
+
+                <label className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={pdpaAccepted}
+                    onChange={(e) => setPdpaAccepted(e.target.checked)}
+                    className="mt-0.5 rounded text-emerald-600"
+                  />
+                  <span>
+                    <strong className="text-slate-900">ยินยอมให้คลินิกเก็บและใช้ข้อมูลส่วนบุคคล (PDPA) *</strong>{' '}
+                    เพื่อการติดต่อนัดหมายและจัดทำเวชระเบียนในการตรวจรักษาทางทันตกรรม
+                  </span>
+                </label>
 
                 <button
                   type="submit"
