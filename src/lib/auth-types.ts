@@ -27,6 +27,7 @@ export const MENU_PERMISSIONS: Record<string, UserRole[]> = {
   'tv-queue': ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST', 'ASSISTANT', 'FINANCE'],
   appointments: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'ASSISTANT'],
   patients: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'ASSISTANT'],
+  procedures: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST', 'ASSISTANT', 'FINANCE'],
   recall: ['ADMIN', 'HEAD_COUNTER', 'COUNTER'],
   emr: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST', 'ASSISTANT'],
   billing: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'FINANCE'],

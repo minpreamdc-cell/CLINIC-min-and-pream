@@ -80,6 +80,7 @@ export default function CounterTreatmentModal({
   const [customPrice, setCustomPrice] = useState('');
   const [customDiscount, setCustomDiscount] = useState('0');
   const [procLoading, setProcLoading] = useState(false);
+  const [catalogProcedures, setCatalogProcedures] = useState(QUICK_PROCEDURES);
 
   // Ortho state
   const [orthoPackages, setOrthoPackages] = useState<any[]>([]);
@@ -134,6 +135,21 @@ export default function CounterTreatmentModal({
     setSelectedDoctorId(visit.doctorId || doctors[0]?.id || '');
     setErrorMsg(null);
     reloadVisitDetail(visit.id);
+
+    fetch('/api/procedures?activeOnly=1', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.procedures) && d.procedures.length > 0) {
+          setCatalogProcedures(
+            d.procedures.map((p: any) => ({
+              code: p.code,
+              name: p.nameTh,
+              price: Number(p.defaultPrice) || 0,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
 
     fetch('/api/ortho/packages', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -536,7 +552,7 @@ export default function CounterTreatmentModal({
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    {QUICK_PROCEDURES.map((proc) => (
+                    {catalogProcedures.map((proc) => (
                       <button
                         key={proc.code}
                         type="button"

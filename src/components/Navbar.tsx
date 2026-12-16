@@ -27,6 +27,7 @@ import {
   LogOut,
   Lock,
   LayoutDashboard,
+  Stethoscope,
 } from 'lucide-react';
 import { SessionUser, UserRole, ROLE_NAMES_TH, MENU_PERMISSIONS } from '@/lib/auth-types';
 import { formatThaiDate } from '@/lib/utils';
@@ -168,6 +169,7 @@ export default function Navbar() {
     { key: 'queue', label: 'คิววันนี้', href: '/', icon: Clock },
     { key: 'appointments', label: 'ประวัติรายการนัดหมาย', href: '/appointments', icon: Calendar },
     { key: 'patients', label: 'คนไข้ & X-Ray', href: '/patients', icon: Users },
+    { key: 'procedures', label: 'รายการรักษา & ราคา', href: '/procedures', icon: Stethoscope },
     { key: 'recall', label: 'ติดตามคนไข้ & LINE', href: '/recall', icon: BellRing },
     { key: 'billing', label: 'การเงิน & ใบเสร็จ', href: '/billing', icon: CreditCard },
     { key: 'ortho', label: 'จัดฟัน', href: '/ortho', icon: Smile },
