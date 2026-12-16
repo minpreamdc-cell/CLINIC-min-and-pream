@@ -74,6 +74,8 @@ export default function CounterTreatmentModal({
 
   // Procedure state
   const [toothNumber, setToothNumber] = useState('');
+  const [selectedSurfaces, setSelectedSurfaces] = useState<string[]>([]);
+  const [treatmentDoneText, setTreatmentDoneText] = useState('');
   const [customProcName, setCustomProcName] = useState('');
   const [customPrice, setCustomPrice] = useState('');
   const [customDiscount, setCustomDiscount] = useState('0');
@@ -119,6 +121,9 @@ export default function CounterTreatmentModal({
       if (res.ok) {
         const data = await res.json();
         if (data?.visit) setVisitData(data.visit);
+        if (data?.medicalRecord?.treatmentDescription && !treatmentDoneText) {
+          setTreatmentDoneText(data.medicalRecord.treatmentDescription);
+        }
       }
     } catch {}
   };
@@ -194,18 +199,33 @@ export default function CounterTreatmentModal({
     0
   );
 
+  const toggleSurface = (surface: string) => {
+    setSelectedSurfaces((prev) =>
+      prev.includes(surface) ? prev.filter((s) => s !== surface) : [...prev, surface]
+    );
+  };
+
   const handleAddProcedure = async (code: string, name: string, price: number, discount = 0) => {
     if (!name.trim() || price <= 0) return;
     setProcLoading(true);
     setErrorMsg(null);
     try {
+      const surfaceStr = selectedSurfaces.join('');
+      const toothWithSurface = toothNumber.trim()
+        ? surfaceStr
+          ? `${toothNumber.trim()} (${surfaceStr})`
+          : toothNumber.trim()
+        : surfaceStr
+        ? `ด้าน ${surfaceStr}`
+        : null;
+
       const res = await fetch(`/api/visits/${visitData.id}/treatment-items`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           procedureCode: code,
           procedureName: name.trim(),
-          toothNumber: toothNumber.trim() || null,
+          toothNumber: toothWithSurface,
           unitPrice: price,
           discountAmount: discount,
           qty: 1,
@@ -216,6 +236,7 @@ export default function CounterTreatmentModal({
         throw new Error(d.error || 'ไม่สามารถเพิ่มรายการได้');
       }
       setToothNumber('');
+      setSelectedSurfaces([]);
       setCustomProcName('');
       setCustomPrice('');
       setCustomDiscount('0');
@@ -276,6 +297,22 @@ export default function CounterTreatmentModal({
     setSendingBilling(true);
     setErrorMsg(null);
     try {
+      if (treatmentDoneText.trim()) {
+        const mr = visitData.medicalRecord || {};
+        await fetch(`/api/visits/${visitData.id}/emr`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chiefComplaint: mr.chiefComplaint || 'ตรวจและรักษาทางทันตกรรม',
+            physicalExam: mr.physicalExam || 'ตรวจช่องปากทั่วไปเรียบร้อย',
+            diagnosis: mr.diagnosis || 'ตรวจรักษาตามอาการ',
+            treatmentDescription: treatmentDoneText.trim(),
+            advice: mr.advice || '',
+            followUpPlan: mr.followUpPlan || '',
+            signNow: false,
+          }),
+        });
+      }
       if (noteInput.trim()) {
         const prevNote = visitData.notes ? `${visitData.notes}\n` : '';
         await fetch(`/api/queue/${visitData.id}`, {
@@ -454,14 +491,48 @@ export default function CounterTreatmentModal({
               </button>
               {openSection === 'TREATMENT' && (
                 <div className="p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="font-bold text-slate-700 shrink-0">ซี่ฟัน (ถ้ามี):</span>
-                    <input
-                      type="text"
-                      value={toothNumber}
-                      onChange={(e) => setToothNumber(e.target.value)}
-                      placeholder="เช่น 16, 36, 48"
-                      className="w-28 px-2.5 py-1 rounded-xl border border-slate-300 text-xs font-mono text-center"
+                  <div className="flex flex-wrap items-center gap-3 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-slate-700 shrink-0">ซี่ฟัน (ถ้ามี):</span>
+                      <input
+                        type="text"
+                        value={toothNumber}
+                        onChange={(e) => setToothNumber(e.target.value)}
+                        placeholder="เช่น 16, 36, 48"
+                        className="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-mono text-center"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-bold text-slate-700 shrink-0">ด้านฟันที่เกี่ยวข้อง:</span>
+                      {['M', 'O', 'D', 'B', 'L'].map((surf) => {
+                        const active = selectedSurfaces.includes(surf);
+                        return (
+                          <button
+                            key={surf}
+                            type="button"
+                            onClick={() => toggleSurface(surf)}
+                            className={`w-7 h-7 rounded-lg text-xs font-extrabold border transition-all ${
+                              active
+                                ? 'bg-sky-600 text-white border-sky-600 shadow-xs'
+                                : 'bg-white text-slate-600 border-slate-300 hover:border-sky-400'
+                            }`}
+                          >
+                            {surf}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      หัตถการที่ทำในวันนี้ (Treatment Done)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={treatmentDoneText}
+                      onChange={(e) => setTreatmentDoneText(e.target.value)}
+                      placeholder="บันทึกรายละเอียดหัตถการที่ทำในวันนี้ (ถ้ามี)..."
+                      className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
