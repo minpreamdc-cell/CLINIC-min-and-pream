@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { generateNextPatientDn } from '@/lib/dn';
 
 function timeToMinutes(t: string): number {
   const [h, m] = t.split(':').map(Number);
@@ -42,8 +43,8 @@ export async function GET(req: NextRequest) {
     if (query) {
       const digits = query.replace(/[^0-9]/g, '');
       let patient = null;
-      if (query.toUpperCase().startsWith('DN-')) {
-        patient = await prisma.patient.findUnique({ where: { dn: query.toUpperCase() } });
+      if (query.toUpperCase().startsWith('DN-') || /^\d{6}$/.test(query.trim())) {
+        patient = await prisma.patient.findUnique({ where: { dn: query.trim().toUpperCase() } });
       } else if (digits.length >= 9) {
         const all = await prisma.patient.findMany();
         patient = all.find((p) => p.phone.replace(/[^0-9]/g, '') === digits) || null;
@@ -119,15 +120,7 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const setting = await prisma.clinicSetting.findUnique({ where: { id: 'default' } });
-      const nextDn = setting?.nextDnNumber || 1010;
-      const dn = `DN-26${String(nextDn).padStart(4, '0')}`;
-      if (setting) {
-        await prisma.clinicSetting.update({
-          where: { id: 'default' },
-          data: { nextDnNumber: nextDn + 1 },
-        });
-      }
+      const dn = await generateNextPatientDn();
       patient = await prisma.patient.create({
         data: {
           dn,

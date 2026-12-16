@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { generateNextPatientDn } from '@/lib/dn';
 import { getCurrentUser } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
@@ -172,17 +173,8 @@ export async function POST(req: NextRequest) {
     // Determine unique DN
     let finalDn = dn?.trim();
     if (!finalDn) {
-      // Generate next DN: e.g. DN-260005
-      const currentYear = new Date().getFullYear().toString().slice(-2); // e.g. "26"
-      const setting = await prisma.clinicSetting.findUnique({ where: { id: 'default' } });
-      const nextNum = setting?.nextDnNumber || 1001;
-      finalDn = `DN-${currentYear}${String(nextNum).padStart(4, '0')}`;
-
-      // Update setting counter
-      await prisma.clinicSetting.update({
-        where: { id: 'default' },
-        data: { nextDnNumber: nextNum + 1 },
-      });
+      // Generate next DN: e.g. 690001 (BE 2-digit year + 4-digit sequence)
+      finalDn = await generateNextPatientDn();
     } else {
       // Check if provided custom DN already exists
       const existingDn = await prisma.patient.findUnique({ where: { dn: finalDn } });

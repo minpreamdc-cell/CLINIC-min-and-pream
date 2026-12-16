@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     const digits = trimmed.replace(/[^0-9]/g, '');
 
     let patient = null;
-    if (trimmed.toUpperCase().startsWith('DN-')) {
+    if (trimmed.toUpperCase().startsWith('DN-') || /^\d{6}$/.test(trimmed)) {
       patient = await prisma.patient.findUnique({ where: { dn: trimmed.toUpperCase() } });
     } else if (digits.length >= 9) {
       const all = await prisma.patient.findMany();

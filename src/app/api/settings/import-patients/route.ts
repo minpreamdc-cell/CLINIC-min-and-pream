@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { generateNextPatientDn } from '@/lib/dn';
 import { checkRolePermission } from '@/lib/auth';
 
 export async function POST(req: NextRequest) {
@@ -58,14 +59,7 @@ export async function POST(req: NextRequest) {
 
       if (!dryRun) {
         if (!dn) {
-          const year = new Date().getFullYear().toString().slice(-2);
-          const setting = await prisma.clinicSetting.findUnique({ where: { id: 'default' } });
-          const nextNum = setting?.nextDnNumber || 1001;
-          dn = `DN-${year}${String(nextNum).padStart(4, '0')}`;
-          await prisma.clinicSetting.update({
-            where: { id: 'default' },
-            data: { nextDnNumber: nextNum + 1 },
-          });
+          dn = await generateNextPatientDn();
         }
 
         const patient = await prisma.patient.create({

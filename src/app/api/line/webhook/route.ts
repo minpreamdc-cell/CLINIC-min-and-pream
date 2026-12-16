@@ -496,7 +496,7 @@ export async function POST(req: NextRequest) {
         }
 
         let matchedPatient = null;
-        if (text.toUpperCase().startsWith('DN-')) {
+        if (text.toUpperCase().startsWith('DN-') || /^\d{6}$/.test(text)) {
           matchedPatient = await prisma.patient.findUnique({
             where: { dn: text.toUpperCase() },
           });
@@ -518,7 +518,7 @@ export async function POST(req: NextRequest) {
               token
             );
           }
-        } else if (replyToken && token && (digits.length >= 9 || text.toUpperCase().startsWith('DN-'))) {
+        } else if (replyToken && token && (digits.length >= 9 || /^\d{6}$/.test(text) || text.toUpperCase().startsWith('DN-'))) {
           await replyLine(
             replyToken,
             'ไม่พบข้อมูลเบอร์โทรหรือรหัสคนไข้ในระบบค่ะ กรุณาตรวจสอบอีกครั้ง หรือติดต่อเจ้าหน้าที่เคาน์เตอร์คลินิกนะคะ',
