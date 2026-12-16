@@ -34,6 +34,7 @@ import RescheduleModal from '@/components/RescheduleModal';
 import DoctorScheduleView from '@/components/DoctorScheduleView';
 import PatientSearchModal from '@/components/PatientSearchModal';
 import SendToExamModal from '@/components/SendToExamModal';
+import CounterTreatmentModal from '@/components/CounterTreatmentModal';
 
 function getLocalDateStr(): string {
   const now = new Date();
@@ -80,6 +81,7 @@ export default function TodayQueueCalendarPage() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [sendExamVisit, setSendExamVisit] = useState<any | null>(null);
+  const [counterTreatmentVisit, setCounterTreatmentVisit] = useState<any | null>(null);
   const [pendingDropMove, setPendingDropMove] = useState<{
     app: any;
     targetTime: string;
@@ -744,6 +746,14 @@ export default function TodayQueueCalendarPage() {
                         </button>
                         <button
                           type="button"
+                          onClick={() => setCounterTreatmentVisit(v)}
+                          title="บันทึกการรักษาโดยเคาน์เตอร์"
+                          className="px-2 py-1 text-[11px] font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg transition-all"
+                        >
+                          บันทึกการรักษา
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setSendExamVisit(v)}
                           className="px-2.5 py-1 text-[11px] font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg shadow-sm transition-all"
                         >
@@ -808,12 +818,13 @@ export default function TodayQueueCalendarPage() {
                         >
                           ยกเลิกส่งตรวจ
                         </button>
-                        <Link
-                          href={`/emr/${v.id}`}
+                        <button
+                          type="button"
+                          onClick={() => setCounterTreatmentVisit(v)}
                           className="px-2.5 py-1 text-[11px] font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg"
                         >
-                          ดูเวชระเบียน
-                        </Link>
+                          บันทึกการรักษา
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleUpdateVisitStatus(v.id, 'WAITING_PAYMENT')}
@@ -1517,6 +1528,20 @@ export default function TodayQueueCalendarPage() {
                                           <button
                                             type="button"
                                             onClick={() =>
+                                              setCounterTreatmentVisit({
+                                                ...visit,
+                                                patient: app.patient,
+                                                doctor: app.doctor,
+                                                room: app.room,
+                                              })
+                                            }
+                                            className="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[10px] font-bold"
+                                          >
+                                            บันทึกการรักษา
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
                                               setSendExamVisit({
                                                 ...visit,
                                                 patient: app.patient,
@@ -1543,6 +1568,20 @@ export default function TodayQueueCalendarPage() {
                                             className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold"
                                           >
                                             ยกเลิกการส่งตรวจ
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setCounterTreatmentVisit({
+                                                ...visit,
+                                                patient: app.patient,
+                                                doctor: app.doctor,
+                                                room: app.room,
+                                              })
+                                            }
+                                            className="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[10px] font-bold"
+                                          >
+                                            บันทึกการรักษา
                                           </button>
                                           <Link
                                             href={`/emr/${visit.id}`}
@@ -1954,6 +1993,13 @@ export default function TodayQueueCalendarPage() {
           </div>
         </div>
       )}
+      <CounterTreatmentModal
+        isOpen={Boolean(counterTreatmentVisit)}
+        onClose={() => setCounterTreatmentVisit(null)}
+        visit={counterTreatmentVisit}
+        doctors={doctors}
+        onRefresh={fetchData}
+      />
     </div>
   );
 }

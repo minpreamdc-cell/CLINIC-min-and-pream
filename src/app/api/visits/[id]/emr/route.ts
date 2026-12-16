@@ -7,8 +7,14 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    // SECURITY: Non-authorized roles cannot view EMR
-    const { authorized, user } = await checkRolePermission(['ADMIN', 'DENTIST', 'ASSISTANT']);
+    // SECURITY: Authorized clinic roles can view EMR / Counter treatment
+    const { authorized, user } = await checkRolePermission([
+      'ADMIN',
+      'DENTIST',
+      'ASSISTANT',
+      'COUNTER',
+      'HEAD_COUNTER',
+    ]);
     if (!authorized || !user) {
       return NextResponse.json(
         { error: 'คุณไม่มีสิทธิ์เข้าถึงเวชระเบียน (สิทธิ์เฉพาะทันตแพทย์และผู้ช่วย)' },
@@ -43,8 +49,13 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    // Only DENTIST and ADMIN can write / sign EMR
-    const { authorized, user } = await checkRolePermission(['ADMIN', 'DENTIST']);
+    // Allow DENTIST, ADMIN, and COUNTER/HEAD_COUNTER (recording on behalf of dentist) to write EMR
+    const { authorized, user } = await checkRolePermission([
+      'ADMIN',
+      'DENTIST',
+      'COUNTER',
+      'HEAD_COUNTER',
+    ]);
     if (!authorized || !user) {
       return NextResponse.json(
         { error: 'คุณไม่มีสิทธิ์บันทึกหรือลงนามเวชระเบียน' },
