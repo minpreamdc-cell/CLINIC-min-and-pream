@@ -212,6 +212,10 @@ export default function ClinicalExamEmrPage() {
   const [orthoMessage, setOrthoMessage] = useState<string | null>(null);
   const [orthoError, setOrthoError] = useState<string | null>(null);
   const [orthoPkgNotes, setOrthoPkgNotes] = useState<string>('');
+  const [treatmentTabNote, setTreatmentTabNote] = useState<string>('');
+  const [medicationTabNote, setMedicationTabNote] = useState<string>('');
+  const [savingTabNote, setSavingTabNote] = useState<boolean>(false);
+  const [tabNoteSavedMsg, setTabNoteSavedMsg] = useState<string | null>(null);
   const [drugOptions, setDrugOptions] = useState<{ name: string; defaultDosage?: string }[]>(STANDARD_DRUG_PRESETS);
   const [isDrugDropdownOpen, setIsDrugDropdownOpen] = useState(false);
   const drugDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -389,10 +393,7 @@ export default function ClinicalExamEmrPage() {
   const handleDeleteProcedure = async (itemId: string) => {
     setProcLoading(true);
     try {
-      const res = await fetch(
-        `/api/visits/${visitId}/treatment-items?itemId=${encodeURIComponent(itemId)}`,
-        { method: 'DELETE' }
-      );
+      const res = await fetch(`/api/visits/${visitId}/treatment-items?itemId=${encodeURIComponent(itemId)}`, { method: 'DELETE' });
       if (res.ok) {
         fetchEmrData();
       }
@@ -523,6 +524,29 @@ export default function ClinicalExamEmrPage() {
       setPrescError(err.message || 'Failed to add prescription');
     } finally {
       setPrescLoading(false);
+    }
+  };
+
+  const handleSaveTabNote = async (label: string, noteText: string, clearFn: () => void) => {
+    const trimmed = noteText.trim();
+    if (!trimmed) return;
+    setSavingTabNote(true);
+    setTabNoteSavedMsg(null);
+    try {
+      const prev = visit?.notes ? `${visit.notes}\n` : '';
+      const res = await fetch(`/api/queue/${visitId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes: `${prev}[${label}: ${trimmed}]`.trim() }),
+      });
+      if (res.ok) {
+        clearFn();
+        setTabNoteSavedMsg(`บันทึก${label}เรียบร้อยแล้ว`);
+        await fetchEmrData();
+      }
+    } catch {
+    } finally {
+      setSavingTabNote(false);
     }
   };
 
@@ -1160,6 +1184,57 @@ export default function ClinicalExamEmrPage() {
                 </button>
               </form>
             </details>
+
+            {/* Note for Treatment Tab */}
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700">
+                  โน้ต / หมายเหตุการรักษา (ส่งให้เคาน์เตอร์)
+                </label>
+                {tabNoteSavedMsg && rightTab === 'TREATMENT' && (
+                  <span className="text-[10px] font-bold text-emerald-700">{tabNoteSavedMsg}</span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {['ให้ส่วนลดพิเศษ', 'แบ่งจ่ายค่าบริการ', 'นัดติดตามอาการ'].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() =>
+                      setTreatmentTabNote((prev) =>
+                        prev.trim()
+                          ? prev.includes(tag)
+                            ? prev
+                            : `${prev.trim()} • ${tag}`
+                          : tag
+                      )
+                    }
+                    className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-sky-50 text-slate-600 hover:text-sky-800 border border-slate-200 text-[10px] font-semibold"
+                  >
+                    + {tag}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <textarea
+                  rows={2}
+                  value={treatmentTabNote}
+                  onChange={(e) => setTreatmentTabNote(e.target.value)}
+                  placeholder="บันทึกโน้ตเพิ่มเติมเกี่ยวกับการรักษาหรือค่าใช้จ่าย..."
+                  className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+                <button
+                  type="button"
+                  disabled={savingTabNote || !treatmentTabNote.trim()}
+                  onClick={() =>
+                    handleSaveTabNote('โน้ตการรักษา', treatmentTabNote, () => setTreatmentTabNote(''))
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold disabled:opacity-40 self-end shrink-0"
+                >
+                  บันทึกโน้ต
+                </button>
+              </div>
+            </div>
           </div>
           )}
 
@@ -1759,6 +1834,57 @@ export default function ClinicalExamEmrPage() {
               ) : (
                 <p className="text-xs text-slate-400 italic">ยังไม่มีรายการสั่งยาในรอบนี้</p>
               )}
+            </div>
+
+            {/* Note for Medication Tab */}
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-700">
+                  โน้ต / หมายเหตุการจ่ายยา (ส่งให้เคาน์เตอร์/ห้องยา)
+                </label>
+                {tabNoteSavedMsg && rightTab === 'MEDICATION' && (
+                  <span className="text-[10px] font-bold text-emerald-700">{tabNoteSavedMsg}</span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {['อธิบายวิธีทานยาซ้ำ', 'ระวังแพ้ยา', 'จ่ายยาเพิ่มพิเศษ'].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() =>
+                      setMedicationTabNote((prev) =>
+                        prev.trim()
+                          ? prev.includes(tag)
+                            ? prev
+                            : `${prev.trim()} • ${tag}`
+                          : tag
+                      )
+                    }
+                    className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 text-[10px] font-semibold"
+                  >
+                    + {tag}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <textarea
+                  rows={2}
+                  value={medicationTabNote}
+                  onChange={(e) => setMedicationTabNote(e.target.value)}
+                  placeholder="บันทึกโน้ตเพิ่มเติมเกี่ยวกับการจ่ายยาหรือสินค้า..."
+                  className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  disabled={savingTabNote || !medicationTabNote.trim()}
+                  onClick={() =>
+                    handleSaveTabNote('โน้ตจ่ายยา', medicationTabNote, () => setMedicationTabNote(''))
+                  }
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-40 self-end shrink-0"
+                >
+                  บันทึกโน้ต
+                </button>
+              </div>
             </div>
           </div>
           )}
