@@ -74,6 +74,7 @@ function BillingContent() {
 
   // Active payment modal state
   const [activeInvoice, setActiveInvoice] = useState<any | null>(null);
+  const [itemPayAmounts, setItemPayAmounts] = useState<Record<string, string>>({});
   const [nextAppointment, setNextAppointment] = useState<any | null>(null);
   const [isNextVisitModalOpen, setIsNextVisitModalOpen] = useState(false);
 
@@ -112,10 +113,17 @@ function BillingContent() {
   useEffect(() => {
     if (!activeInvoice?.patient?.id) {
       setNextAppointment(null);
+      setItemPayAmounts({});
       return;
     }
     loadPatientNextAppointment(activeInvoice.patient.id);
-  }, [activeInvoice?.patient?.id]);
+    const initialMap: Record<string, string> = {};
+    for (const it of activeInvoice.treatmentItems || []) {
+      const key = it.id || it.procedureName;
+      initialMap[key] = String(Number(it.netAmount ?? it.totalPrice ?? it.unitPrice ?? 0));
+    }
+    setItemPayAmounts(initialMap);
+  }, [activeInvoice?.id]);
   const [splitPayments, setSplitPayments] = useState<any[]>([
     { method: 'TRANSFER', amount: '', details: 'PromptPay / KBank' },
   ]);
@@ -124,6 +132,7 @@ function BillingContent() {
   );
   const [payLoading, setPayLoading] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const [pendingBalanceConfirm, setPendingBalanceConfirm] = useState<number | null>(null);
 
   // Easy Petty Cash / Daily Clinic Expenses state
   const [expenses, setExpenses] = useState<
@@ -266,6 +275,34 @@ function BillingContent() {
     ? Math.max(0, activeInvoice.balanceDue - totalBeingPaid)
     : 0;
 
+  const executeProcessPayment = async () => {
+    if (!activeInvoice) return;
+    setPendingBalanceConfirm(null);
+    setPayLoading(true);
+    setPayError(null);
+
+    try {
+      const res = await fetch(`/api/invoices/${activeInvoice.id}/pay`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          payments: splitPayments,
+          paymentDate: new Date(`${paymentDate}T12:00:00Z`).toISOString(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      setActiveInvoice(null);
+      fetchBillingData();
+    } catch (err: any) {
+      setPayError(err.message || 'Payment processing failed');
+    } finally {
+      setPayLoading(false);
+    }
+  };
+
   const handleProcessPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeInvoice) return;
@@ -294,29 +331,12 @@ function BillingContent() {
       }
     }
 
-    setPayLoading(true);
-    setPayError(null);
-
-    try {
-      const res = await fetch(`/api/invoices/${activeInvoice.id}/pay`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          payments: splitPayments,
-          paymentDate: new Date(`${paymentDate}T12:00:00Z`).toISOString(),
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
-      setActiveInvoice(null);
-      fetchBillingData();
-    } catch (err: any) {
-      setPayError(err.message || 'Payment processing failed');
-    } finally {
-      setPayLoading(false);
+    if (remainingAfterThisPay > 0.01) {
+      setPendingBalanceConfirm(remainingAfterThisPay);
+      return;
     }
+
+    await executeProcessPayment();
   };
 
   // Filter invoices
@@ -933,51 +953,107 @@ function BillingContent() {
                           <th className="py-2 px-3">วันที่</th>
                           <th className="py-2 px-3">รายการ</th>
                           <th className="py-2 px-3">แพทย์</th>
-                          <th className="py-2 px-3 text-right">ส่วนลด</th>
-                          <th className="py-2 px-3 text-right">ยอดสุทธิ</th>
+                          <th className="py-2 px-3 text-right">ยอดสุทธิ (ยอดค้าง)</th>
+                          <th className="py-2 px-3 text-right w-32">ชำระวันนี้</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {activeInvoice.treatmentItems.map((it: any, idx: number) => (
-                          <tr key={it.id || idx} className="hover:bg-sky-50/30">
-                            <td className="py-2 px-3 text-center text-slate-400 font-mono">
-                              {idx + 1}.
-                            </td>
-                            <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
-                              {formatThaiDate(it.createdAt || activeInvoice.createdAt)}
-                            </td>
-                            <td className="py-2 px-3">
-                              <div className="font-bold text-slate-900">
-                                {it.procedureName}
-                                {it.toothNumber ? (
-                                  <span className="ml-1 text-[10px] font-semibold text-sky-700">
-                                    (#{it.toothNumber})
-                                  </span>
-                                ) : null}
-                              </div>
-                              {Number(it.qty || 1) > 1 && (
-                                <div className="text-[10px] text-slate-500">
-                                  จำนวน {it.qty} × {formatCurrency(it.unitPrice)}
+                        {activeInvoice.treatmentItems.map((it: any, idx: number) => {
+                          const rowKey = it.id || it.procedureName;
+                          const itemNet = Number(it.netAmount ?? it.totalPrice ?? it.unitPrice ?? 0);
+                          const currentPayVal =
+                            itemPayAmounts[rowKey] !== undefined
+                              ? itemPayAmounts[rowKey]
+                              : String(itemNet);
+                          return (
+                            <tr key={rowKey || idx} className="hover:bg-sky-50/30">
+                              <td className="py-2 px-3 text-center text-slate-400 font-mono">
+                                {idx + 1}.
+                              </td>
+                              <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                                {formatThaiDate(it.createdAt || activeInvoice.createdAt)}
+                              </td>
+                              <td className="py-2 px-3">
+                                <div className="font-bold text-slate-900">
+                                  {it.procedureName}
+                                  {it.toothNumber ? (
+                                    <span className="ml-1 text-[10px] font-semibold text-sky-700">
+                                      (#{it.toothNumber})
+                                    </span>
+                                  ) : null}
                                 </div>
-                              )}
-                            </td>
-                            <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
-                              {it.doctor?.nickname ||
-                                it.doctor?.fullName ||
-                                activeInvoice.visit?.doctor?.nickname ||
-                                activeInvoice.visit?.doctor?.fullName ||
-                                '-'}
-                            </td>
-                            <td className="py-2 px-3 text-right font-mono text-rose-600 whitespace-nowrap">
-                              {Number(it.discountAmount || 0) > 0
-                                ? `-${formatCurrency(it.discountAmount)}`
-                                : '-'}
-                            </td>
-                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
-                              {formatCurrency(it.netAmount ?? it.totalPrice ?? it.unitPrice ?? 0)}
-                            </td>
-                          </tr>
-                        ))}
+                                {(Number(it.qty || 1) > 1 || Number(it.discountAmount || 0) > 0) && (
+                                  <div className="text-[10px] text-slate-500">
+                                    {Number(it.qty || 1) > 1
+                                      ? `${it.qty} × ${formatCurrency(it.unitPrice)}`
+                                      : ''}
+                                    {Number(it.discountAmount || 0) > 0
+                                      ? ` • ส่วนลด -${formatCurrency(it.discountAmount)}`
+                                      : ''}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                                {it.doctor?.nickname ||
+                                  it.doctor?.fullName ||
+                                  activeInvoice.visit?.doctor?.nickname ||
+                                  activeInvoice.visit?.doctor?.fullName ||
+                                  '-'}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-slate-700 whitespace-nowrap">
+                                {formatCurrency(itemNet)}
+                              </td>
+                              <td className="py-2 px-3 text-right">
+                                {activeInvoice.status === 'PAID' ? (
+                                  <span className="font-mono font-bold text-emerald-700">
+                                    {formatCurrency(itemNet)}
+                                  </span>
+                                ) : (
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max={itemNet}
+                                    step="1"
+                                    value={currentPayVal}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      const nextMap = { ...itemPayAmounts, [rowKey]: val };
+                                      setItemPayAmounts(nextMap);
+                                      const sum = (activeInvoice.treatmentItems || []).reduce(
+                                        (acc: number, row: any) => {
+                                          const k = row.id || row.procedureName;
+                                          const raw =
+                                            nextMap[k] !== undefined
+                                              ? nextMap[k]
+                                              : String(
+                                                  Number(row.netAmount ?? row.totalPrice ?? row.unitPrice ?? 0)
+                                                );
+                                          return acc + Math.max(0, Number(raw) || 0);
+                                        },
+                                        0
+                                      );
+                                      setSplitPayments((prev) => {
+                                        if (prev.length === 0) {
+                                          return [
+                                            {
+                                              method: 'TRANSFER',
+                                              amount: String(sum),
+                                              details: 'PromptPay / KBank',
+                                            },
+                                          ];
+                                        }
+                                        const updated = [...prev];
+                                        updated[0] = { ...updated[0], amount: String(sum) };
+                                        return updated;
+                                      });
+                                    }}
+                                    className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-bold text-xs text-right text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                                  />
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -988,29 +1064,72 @@ function BillingContent() {
                 )}
               </div>
 
-              {/* Invoice Summary Box */}
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">ยอดรวมค่ารักษา:</span>
-                  <span className="font-mono font-semibold">{formatCurrency(activeInvoice.totalAmount)}</span>
-                </div>
-                <div className="flex justify-between text-rose-600">
-                  <span>ส่วนลด:</span>
-                  <span className="font-mono font-semibold">-{formatCurrency(activeInvoice.totalDiscount)}</span>
-                </div>
-                <div className="flex justify-between font-bold text-slate-800 border-t border-slate-200 pt-1">
-                  <span>ยอดสุทธิ:</span>
-                  <span className="font-mono">{formatCurrency(activeInvoice.netAmount)}</span>
-                </div>
-                <div className="flex justify-between text-emerald-700 font-semibold">
-                  <span>ชำระแล้วก่อนหน้านี้:</span>
-                  <span className="font-mono">{formatCurrency(activeInvoice.paidAmount)}</span>
-                </div>
-                <div className="flex justify-between text-amber-900 font-bold text-sm border-t border-slate-200 pt-1">
-                  <span>ยอดค้างชำระ (Balance Due):</span>
-                  <span className="font-mono">{formatCurrency(activeInvoice.balanceDue)}</span>
-                </div>
-              </div>
+              {/* Clean & Clear Summary Totals */}
+              {(() => {
+                const payTodayFromItems = (activeInvoice.treatmentItems || []).reduce(
+                  (acc: number, row: any) => {
+                    const k = row.id || row.procedureName;
+                    const fallback = Number(row.netAmount ?? row.totalPrice ?? row.unitPrice ?? 0);
+                    const raw = itemPayAmounts[k] !== undefined ? itemPayAmounts[k] : String(fallback);
+                    return acc + Math.max(0, Number(raw) || 0);
+                  },
+                  0
+                );
+                const hasItems =
+                  Array.isArray(activeInvoice.treatmentItems) &&
+                  activeInvoice.treatmentItems.length > 0;
+                const effectivePayToday =
+                  activeInvoice.status === 'PAID'
+                    ? Number(activeInvoice.paidAmount || activeInvoice.netAmount || 0)
+                    : hasItems
+                    ? payTodayFromItems
+                    : Number(activeInvoice.balanceDue || 0);
+                const remainingBalance = Math.max(
+                  0,
+                  Number(activeInvoice.balanceDue || 0) - effectivePayToday
+                );
+
+                return (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <span className="font-bold text-slate-700">ยอดชำระสุทธิ:</span>
+                        {(Number(activeInvoice.totalDiscount || 0) > 0 ||
+                          Number(activeInvoice.paidAmount || 0) > 0) && (
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            รวมค่ารักษา {formatCurrency(activeInvoice.totalAmount)}
+                            {Number(activeInvoice.totalDiscount || 0) > 0
+                              ? ` • ส่วนลด -${formatCurrency(activeInvoice.totalDiscount)}`
+                              : ''}
+                            {Number(activeInvoice.paidAmount || 0) > 0
+                              ? ` • ชำระก่อนหน้า ${formatCurrency(activeInvoice.paidAmount)}`
+                              : ''}
+                          </div>
+                        )}
+                      </div>
+                      <span className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 font-mono font-bold text-slate-800 text-sm min-w-[130px] text-right">
+                        {formatCurrency(activeInvoice.netAmount)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-extrabold text-teal-900">ยอดชำระวันนี้:</span>
+                      <span className="px-3 py-1.5 rounded-lg bg-teal-50 border border-teal-300 font-mono font-black text-teal-900 text-sm min-w-[130px] text-right">
+                        {formatCurrency(effectivePayToday)}
+                      </span>
+                    </div>
+
+                    {activeInvoice.status !== 'PAID' && remainingBalance > 0 && (
+                      <div className="flex items-center justify-between gap-3 pt-1 border-t border-slate-200/80">
+                        <span className="font-bold text-amber-800">คงเหลือค้างชำระ:</span>
+                        <span className="font-mono font-bold text-amber-800">
+                          {formatCurrency(remainingBalance)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {activeInvoice.status === 'PAID' ? (
                 <div className="space-y-4">
@@ -1294,21 +1413,33 @@ function BillingContent() {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveInvoice(null)}
-                  className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={payLoading}
-                  className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md shadow-emerald-600/20"
-                >
-                  {payLoading ? 'กำลังบันทึก...' : 'ยืนยันรับชำระ & ออกใบเสร็จ'}
-                </button>
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                {activeInvoice.visitId ? (
+                  <Link
+                    href={`/emr/${activeInvoice.visitId}`}
+                    className="px-4 py-2 text-xs font-bold text-white bg-slate-600 hover:bg-slate-700 rounded-xl shadow-sm transition-colors"
+                  >
+                    &laquo; แก้ไขรายการรักษา
+                  </Link>
+                ) : (
+                  <div />
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveInvoice(null)}
+                    className="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={payLoading}
+                    className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md shadow-emerald-600/20"
+                  >
+                    {payLoading ? 'กำลังบันทึก...' : 'ยืนยันรับชำระ & ออกใบเสร็จ'}
+                  </button>
+                </div>
               </div>
                 </>
               )}
@@ -1353,6 +1484,42 @@ function BillingContent() {
               }
             }}
           />
+
+          {/* Partial Payment / Remaining Balance Confirmation Popup */}
+          {pendingBalanceConfirm !== null && (
+            <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-in fade-in">
+              <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-sm p-7 text-center space-y-4">
+                <div className="w-16 h-16 rounded-full border-4 border-amber-200 bg-amber-50 text-amber-500 flex items-center justify-center mx-auto text-3xl font-extrabold">
+                  !
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-xl font-extrabold text-slate-800">
+                    มีรายการค้างชำระ {pendingBalanceConfirm.toLocaleString()} บาท
+                  </h4>
+                  <p className="text-xs text-slate-500 font-medium">
+                    คุณต้องการดำเนินการชำระเงินต่อ
+                  </p>
+                </div>
+                <div className="flex items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingBalanceConfirm(null)}
+                    className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="button"
+                    disabled={payLoading}
+                    onClick={executeProcessPayment}
+                    className="px-7 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
+                  >
+                    {payLoading ? 'กำลังบันทึก...' : 'ตกลง'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
