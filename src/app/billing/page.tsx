@@ -914,6 +914,80 @@ function BillingContent() {
                 </div>
               )}
 
+              {/* Itemized Treatment & Medication Breakdown */}
+              <div className="rounded-xl border border-slate-200 overflow-hidden bg-white">
+                <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-700">
+                  <span>รายละเอียดรายการค่ารักษา / ยา</span>
+                  <span>
+                    {Array.isArray(activeInvoice.treatmentItems)
+                      ? `${activeInvoice.treatmentItems.length} รายการ`
+                      : '0 รายการ'}
+                  </span>
+                </div>
+                {Array.isArray(activeInvoice.treatmentItems) && activeInvoice.treatmentItems.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-100 text-[10px] text-slate-500 font-bold">
+                          <th className="py-2 px-3 w-8 text-center">#</th>
+                          <th className="py-2 px-3">วันที่</th>
+                          <th className="py-2 px-3">รายการ</th>
+                          <th className="py-2 px-3">แพทย์</th>
+                          <th className="py-2 px-3 text-right">ส่วนลด</th>
+                          <th className="py-2 px-3 text-right">ยอดสุทธิ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {activeInvoice.treatmentItems.map((it: any, idx: number) => (
+                          <tr key={it.id || idx} className="hover:bg-sky-50/30">
+                            <td className="py-2 px-3 text-center text-slate-400 font-mono">
+                              {idx + 1}.
+                            </td>
+                            <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                              {formatThaiDate(it.createdAt || activeInvoice.createdAt)}
+                            </td>
+                            <td className="py-2 px-3">
+                              <div className="font-bold text-slate-900">
+                                {it.procedureName}
+                                {it.toothNumber ? (
+                                  <span className="ml-1 text-[10px] font-semibold text-sky-700">
+                                    (#{it.toothNumber})
+                                  </span>
+                                ) : null}
+                              </div>
+                              {Number(it.qty || 1) > 1 && (
+                                <div className="text-[10px] text-slate-500">
+                                  จำนวน {it.qty} × {formatCurrency(it.unitPrice)}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 text-slate-600 whitespace-nowrap">
+                              {it.doctor?.nickname ||
+                                it.doctor?.fullName ||
+                                activeInvoice.visit?.doctor?.nickname ||
+                                activeInvoice.visit?.doctor?.fullName ||
+                                '-'}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono text-rose-600 whitespace-nowrap">
+                              {Number(it.discountAmount || 0) > 0
+                                ? `-${formatCurrency(it.discountAmount)}`
+                                : '-'}
+                            </td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                              {formatCurrency(it.netAmount ?? it.totalPrice ?? it.unitPrice ?? 0)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="px-4 py-4 text-center text-xs text-slate-400 italic">
+                    ไม่พบรายการหัตถการหรือยาในบิลนี้
+                  </div>
+                )}
+              </div>
+
               {/* Invoice Summary Box */}
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
                 <div className="flex justify-between">
