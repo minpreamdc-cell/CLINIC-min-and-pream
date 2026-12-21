@@ -91,15 +91,43 @@ export async function POST(
       });
     }
 
-    await prisma.auditLog.create({
-      data: {
-        userName: user.fullName || user.username,
-        action: isReceiptVoid ? 'VOID_RECEIPT' : 'CANCEL_UNPAID_INVOICE',
-        entityType: 'Invoice',
-        entityId: params.id,
-        details: `${isReceiptVoid ? 'ยกเลิกใบเสร็จ' : 'ยกเลิกรายการค้างชำระ'} บิล ${existing.invoiceNo} (คนไข้: ${existing.patient?.firstNameTh || ''} ${existing.patient?.lastNameTh || ''}) เหตุผล: ${reason} | ผู้อนุมัติ (ผู้จัดการ): ${approvingManager.fullName || approvingManager.username}`,
-      },
-    });
+    const voidPayload = {
+      cancelledBy: user.fullName || user.username,
+      approvedBy: approvingManager.fullName || approvingManager.username,
+      reason,
+      cancelledAt: new Date().toISOString(),
+    };
+
+    try {
+      await prisma.clinicSetting.upsert({
+        where: { id: `invoice_void_${params.id}` },
+        create: {
+          id: `invoice_void_${params.id}`,
+          clinicNameTh: `ยกเลิกบิล ${existing.invoiceNo}`,
+          clinicNameEn: JSON.stringify(voidPayload),
+        },
+        update: {
+          clinicNameTh: `ยกเลิกบิล ${existing.invoiceNo}`,
+          clinicNameEn: JSON.stringify(voidPayload),
+        },
+      });
+    } catch (csErr) {
+      console.error('Save invoice void setting error:', csErr);
+    }
+
+    try {
+      await prisma.auditLog.create({
+        data: {
+          userName: user.fullName || user.username,
+          action: isReceiptVoid ? 'VOID_RECEIPT' : 'CANCEL_UNPAID_INVOICE',
+          entityType: 'Invoice',
+          entityId: params.id,
+          details: `${isReceiptVoid ? 'ยกเลิกใบเสร็จ' : 'ยกเลิกรายการค้างชำระ'} บิล ${existing.invoiceNo} (คนไข้: ${existing.patient?.firstNameTh || ''} ${existing.patient?.lastNameTh || ''}) เหตุผล: ${reason} | ผู้อนุมัติ (ผู้จัดการ): ${approvingManager.fullName || approvingManager.username}`,
+        },
+      });
+    } catch (logErr) {
+      console.error('AuditLog create error:', logErr);
+    }
 
     return NextResponse.json({
       invoice: updated,

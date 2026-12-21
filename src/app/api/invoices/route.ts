@@ -38,11 +38,38 @@ export async function GET(req: NextRequest) {
 
     const voidMap = new Map<string, any>();
     if (voidIdSet.size > 0) {
+      // 1. Primary: read from ClinicSetting (invoice_void_<id>)
       try {
-        const allLogs = await prisma.auditLog.findMany({
-          orderBy: { createdAt: 'desc' },
-        });
-        for (const log of allLogs || []) {
+        const allSettings = await prisma.clinicSetting.findMany();
+        for (const s of allSettings || []) {
+          if (typeof s?.id === 'string' && s.id.startsWith('invoice_void_')) {
+            const invId = s.id.slice('invoice_void_'.length);
+            if (voidIdSet.has(invId) && s.clinicNameEn) {
+              try {
+                const parsed = JSON.parse(s.clinicNameEn);
+                if (parsed) {
+                  voidMap.set(invId, {
+                    cancelledBy: parsed.cancelledBy || '-',
+                    approvedBy: parsed.approvedBy || null,
+                    reason: parsed.reason || '-',
+                    cancelledAt: parsed.cancelledAt || null,
+                  });
+                }
+              } catch {}
+            }
+          }
+        }
+      } catch (csErr) {
+        console.error('Fetch invoice void settings error:', csErr);
+      }
+
+      // 2. Fallback: read from AuditLog for older voids
+      try {
+        const allLogs = await prisma.auditLog.findMany();
+        const sorted = [...(allLogs || [])].sort((a: any, b: any) =>
+          String(b?.createdAt || '').localeCompare(String(a?.createdAt || ''))
+        );
+        for (const log of sorted) {
           const eid = log?.entityId ? String(log.entityId) : '';
           if (!eid || !voidIdSet.has(eid) || voidMap.has(eid)) continue;
           if (
