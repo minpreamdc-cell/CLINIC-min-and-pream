@@ -171,7 +171,7 @@ export default function Navbar() {
   const isInsideCatalogGroup =
     pathname.startsWith('/procedures') ||
     pathname.startsWith('/ortho') ||
-    pathname.startsWith('/lab');
+    pathname.startsWith('/lab-catalog');
 
   const navItems = [
     { key: 'dashboard', label: 'แดชบอร์ด & รายรับจ่าย', href: '/dashboard', icon: LayoutDashboard },
@@ -191,7 +191,6 @@ export default function Navbar() {
   const catalogSubItems = [
     { key: 'procedures', label: 'รายการรักษา & ราคา', href: '/procedures', icon: Stethoscope },
     { key: 'ortho', label: 'จัดฟัน', href: '/ortho', icon: Smile },
-    { key: 'lab', label: 'งานแลป', href: '/lab', icon: FlaskConical },
     { key: 'lab-catalog', label: 'ลิสต์งานแลป', href: '/lab-catalog', icon: ListChecks },
   ];
 
@@ -440,7 +439,7 @@ export default function Navbar() {
                         {visibleCatalogSubItems.map((sub) => {
                           const SubIcon = sub.icon;
                           const isSubActive =
-                            pathname === sub.href || pathname.startsWith(sub.href);
+                            pathname === sub.href || pathname.startsWith(`${sub.href}/`);
                           return (
                             <Link
                               key={sub.key}
@@ -470,7 +469,7 @@ export default function Navbar() {
               }
 
               const isActive =
-                pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
 
               return (
                 <Link
