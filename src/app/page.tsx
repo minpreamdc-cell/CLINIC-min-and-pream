@@ -1600,6 +1600,34 @@ export default function TodayQueueCalendarPage() {
                                         จัดการนัดหมายนี้:
                                       </span>
                                       <div className="flex flex-wrap items-center gap-1.5">
+                                        {visit && visitStatus === 'WAITING_PAYMENT' && (
+                                          <>
+                                            <Link
+                                              href={`/billing?visitId=${visit.id}`}
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setActiveCardMenuId(null);
+                                              }}
+                                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs"
+                                            >
+                                              <CreditCard className="w-3 h-3" />
+                                              <span>ชำระเงิน</span>
+                                            </Link>
+                                            <button
+                                              type="button"
+                                              onClick={async (e) => {
+                                                e.stopPropagation();
+                                                if (!confirm('ต้องการยกเลิกสถานะรอชำระเงิน และย้อนกลับไปแก้ไขรายการรักษาใช่หรือไม่?')) return;
+                                                await handleUpdateVisitStatus(visit.id, 'IN_EXAM');
+                                                setActiveCardMenuId(null);
+                                              }}
+                                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-[10px] font-bold flex items-center gap-1"
+                                            >
+                                              <XCircle className="w-3 h-3" />
+                                              <span>ยกเลิกการชำระเงิน</span>
+                                            </button>
+                                          </>
+                                        )}
                                         <button
                                           type="button"
                                           onClick={(e) => {

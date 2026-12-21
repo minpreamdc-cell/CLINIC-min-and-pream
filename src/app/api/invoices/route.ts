@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
         payments: true,
         receipts: true,
         visit: {
-          include: { doctor: true, room: true },
+          include: { doctor: true, room: true, medicalRecord: true },
         },
       },
       orderBy: { createdAt: 'desc' },

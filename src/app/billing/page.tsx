@@ -16,9 +16,16 @@ import {
   DollarSign,
   ChevronRight,
   ShieldCheck,
+  Calendar,
+  Phone,
+  HeartPulse,
+  ShieldAlert,
+  ExternalLink,
+  X,
 } from 'lucide-react';
-import { formatThaiDate, formatCurrency } from '@/lib/utils';
+import { formatThaiDate, formatCurrency, formatPatientFullName } from '@/lib/utils';
 import LineStatusBadge from '@/components/LineStatusBadge';
+import NextVisitModal from '@/components/NextVisitModal';
 import { canVoidBilling } from '@/lib/auth-types';
 
 function BillingContent() {
@@ -67,6 +74,48 @@ function BillingContent() {
 
   // Active payment modal state
   const [activeInvoice, setActiveInvoice] = useState<any | null>(null);
+  const [nextAppointment, setNextAppointment] = useState<any | null>(null);
+  const [isNextVisitModalOpen, setIsNextVisitModalOpen] = useState(false);
+
+  const loadPatientNextAppointment = async (patientId?: string) => {
+    if (!patientId) {
+      setNextAppointment(null);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/appointments?patientId=${encodeURIComponent(patientId)}`, {
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        setNextAppointment(null);
+        return;
+      }
+      const data = await res.json();
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const list = Array.isArray(data?.appointments) ? data.appointments : [];
+      const upcoming = list
+        .filter((a: any) => {
+          const st = String(a?.status || '');
+          if (st === 'CANCELLED' || st === 'COMPLETED' || st === 'NO_SHOW') return false;
+          const d = String(a?.appointmentDate || '').slice(0, 10);
+          return d >= todayIso;
+        })
+        .sort((a: any, b: any) =>
+          String(a?.appointmentDate || '').localeCompare(String(b?.appointmentDate || ''))
+        );
+      setNextAppointment(upcoming[0] || null);
+    } catch {
+      setNextAppointment(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!activeInvoice?.patient?.id) {
+      setNextAppointment(null);
+      return;
+    }
+    loadPatientNextAppointment(activeInvoice.patient.id);
+  }, [activeInvoice?.patient?.id]);
   const [splitPayments, setSplitPayments] = useState<any[]>([
     { method: 'TRANSFER', amount: '', details: 'PromptPay / KBank' },
   ]);
@@ -670,27 +719,194 @@ function BillingContent() {
 
       {/* Multi-Channel Payment Modal */}
       {activeInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-in fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="px-6 py-3.5 bg-gradient-to-r from-sky-800 via-teal-800 to-slate-900 text-white flex items-center justify-between shrink-0">
               <div>
-                <h3 className="text-base font-bold text-slate-800">
-                  รับชำระค่ารักษา: บิล {activeInvoice.invoiceNo}
+                <h3 className="text-base font-extrabold">
+                  ชำระเงิน • บิล {activeInvoice.invoiceNo}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  คนไข้: {activeInvoice.patient.firstNameTh} {activeInvoice.patient.lastNameTh} ({activeInvoice.patient.dn})
+                <p className="text-[11px] text-sky-100/85">
+                  คนไข้: {formatPatientFullName(activeInvoice.patient)} ({activeInvoice.patient.dn})
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveInvoice(null)}
-                className="text-xs text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+                aria-label="ปิด"
               >
-                ปิด
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleProcessPayment} className="p-6 overflow-y-auto space-y-4">
+            <div className="flex-1 overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-0">
+              {/* LEFT: Patient Info Sidebar */}
+              <div className="md:col-span-3 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 p-4 flex flex-col items-center text-center gap-3 overflow-y-auto shrink-0">
+                <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-teal-600 to-sky-700 text-white flex items-center justify-center text-2xl font-black shadow-md">
+                  {(activeInvoice.patient?.firstNameTh || activeInvoice.patient?.firstName || 'P').slice(0, 1)}
+                </div>
+
+                <div className="space-y-1 w-full">
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                    <span className="font-mono text-[11px] font-bold text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                      {activeInvoice.patient?.dn}
+                    </span>
+                    <LineStatusBadge connected={activeInvoice.patient?.lineUserId} />
+                  </div>
+                  <div className="font-extrabold text-sm text-slate-900 leading-snug pt-0.5">
+                    {formatPatientFullName(activeInvoice.patient)}
+                  </div>
+                  <div className="inline-flex items-center gap-1 text-xs text-slate-600">
+                    <Phone className="w-3 h-3 text-slate-400" />
+                    <span className="font-mono">{activeInvoice.patient?.phone || '-'}</span>
+                  </div>
+                </div>
+
+                <div className="w-full space-y-2 text-left text-[11px]">
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200/80 space-y-0.5">
+                    <div className="flex items-center gap-1 font-bold text-amber-800">
+                      <HeartPulse className="w-3.5 h-3.5" />
+                      <span>โรคประจำตัว</span>
+                    </div>
+                    <div className="text-amber-950 font-medium">
+                      {activeInvoice.patient?.chronicDiseases || 'ไม่มีโรคประจำตัว'}
+                    </div>
+                  </div>
+
+                  <div
+                    className={`p-2.5 rounded-xl border space-y-0.5 ${
+                      activeInvoice.patient?.drugAllergies
+                        ? 'bg-rose-50 border-rose-300'
+                        : 'bg-emerald-50 border-emerald-200'
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center gap-1 font-bold ${
+                        activeInvoice.patient?.drugAllergies ? 'text-rose-700' : 'text-emerald-800'
+                      }`}
+                    >
+                      <ShieldAlert className="w-3.5 h-3.5" />
+                      <span>แพ้ยา</span>
+                    </div>
+                    <div
+                      className={`font-semibold ${
+                        activeInvoice.patient?.drugAllergies ? 'text-rose-900' : 'text-emerald-900'
+                      }`}
+                    >
+                      {activeInvoice.patient?.drugAllergies || 'ไม่มีประวัติแพ้ยา'}
+                    </div>
+                  </div>
+                </div>
+
+                <Link
+                  href={`/patients/${activeInvoice.patient?.id}`}
+                  target="_blank"
+                  className="mt-auto w-full py-2 px-3 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                >
+                  <span>ประวัติคนไข้</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              {/* RIGHT: Next Visit Banner + Payment Form */}
+              <form onSubmit={handleProcessPayment} className="md:col-span-9 p-5 overflow-y-auto space-y-4">
+                {/* Doctor's Next Visit Box */}
+                {(() => {
+                  const followUpText =
+                    activeInvoice.visit?.medicalRecord?.followUpPlan?.trim() || '';
+                  const docName =
+                    nextAppointment?.doctor?.fullName ||
+                    activeInvoice.visit?.doctor?.fullName ||
+                    '-';
+                  const hasNextInfo = Boolean(nextAppointment || followUpText);
+                  let daysUntil: number | null = null;
+                  if (nextAppointment?.appointmentDate) {
+                    const diffMs =
+                      new Date(nextAppointment.appointmentDate).setHours(0, 0, 0, 0) -
+                      new Date().setHours(0, 0, 0, 0);
+                    daysUntil = Math.max(0, Math.round(diffMs / 86400000));
+                  }
+
+                  return (
+                    <div
+                      className={`rounded-xl border p-4 space-y-2.5 text-xs ${
+                        hasNextInfo
+                          ? 'bg-sky-50/70 border-sky-200'
+                          : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 font-extrabold text-slate-900">
+                          <Calendar className="w-4 h-4 text-sky-700" />
+                          <span>แพทย์ต้องการให้นัดครั้งต่อไป (Next visit):</span>
+                        </div>
+                        {nextAppointment ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
+                            ✓ มีนัดหมายแล้ว
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                            ยังไม่ได้ลงนัดหมาย
+                          </span>
+                        )}
+                      </div>
+
+                      {hasNextInfo ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-slate-500 w-20 shrink-0">นัดกับแพทย์:</span>
+                            <div className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-slate-800 truncate">
+                              {docName}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-slate-500 w-20 shrink-0">เพื่อรักษา:</span>
+                            <div className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-slate-800 truncate">
+                              {nextAppointment?.typeName || followUpText || '-'}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-slate-500 w-20 shrink-0">วันที่/เวลา:</span>
+                            <div className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-slate-800">
+                              {nextAppointment
+                                ? `${formatThaiDate(nextAppointment.appointmentDate)} ${nextAppointment.startTime ? `เวลา ${nextAppointment.startTime} น.` : ''}`
+                                : 'ยังไม่กำหนดวันนัด'}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-slate-500 w-20 shrink-0">นัดในอีก:</span>
+                            <div className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-semibold text-slate-800">
+                              {daysUntil !== null
+                                ? `${daysUntil} วัน`
+                                : followUpText
+                                ? followUpText
+                                : '-'}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="px-3 py-2.5 rounded-lg bg-white border border-dashed border-slate-300 text-slate-500 text-xs">
+                          ไม่มีคำแนะนำนัดครั้งถัดไปจากแพทย์
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                        <span className="text-[11px] text-slate-500">
+                          *แนะนำให้สร้างนัดหมายครั้งต่อไปก่อนชำระเงิน
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIsNextVisitModalOpen(true)}
+                          className="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs transition-colors"
+                        >
+                          {nextAppointment ? 'สร้างนัดหมายเพิ่ม' : 'สร้างนัดหมาย'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
               {payError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -1022,8 +1238,47 @@ function BillingContent() {
               </div>
                 </>
               )}
-            </form>
+              </form>
+            </div>
           </div>
+
+          <NextVisitModal
+            isOpen={isNextVisitModalOpen}
+            onClose={() => setIsNextVisitModalOpen(false)}
+            visit={
+              activeInvoice.visit
+                ? { ...activeInvoice.visit, patient: activeInvoice.patient }
+                : { patient: activeInvoice.patient, doctorId: activeInvoice.visit?.doctorId }
+            }
+            onConfirmAndSendToBilling={async (nv) => {
+              setIsNextVisitModalOpen(false);
+              try {
+                if (nv.nextDate && nv.nextTime) {
+                  await fetch('/api/appointments', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      patientId: activeInvoice.patient.id,
+                      doctorId: nv.doctorId || activeInvoice.visit?.doctorId,
+                      typeId: nv.typeId || undefined,
+                      appointmentDate: nv.nextDate,
+                      startTime: nv.nextTime,
+                      durationMinutes: nv.durationMinutes || 30,
+                      notes: [
+                        nv.typeName ? `นัดเพื่อ: ${nv.typeName}` : '',
+                        nv.counterNote || '',
+                      ]
+                        .filter(Boolean)
+                        .join(' | '),
+                    }),
+                  });
+                  await loadPatientNextAppointment(activeInvoice.patient.id);
+                }
+              } catch (e) {
+                console.error('Create next visit from billing error:', e);
+              }
+            }}
+          />
         </div>
       )}
     </div>
