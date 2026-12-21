@@ -1767,8 +1767,26 @@ export default function TodayQueueCalendarPage() {
                                 viewMode === 'ROOM' ? col.id : movedApp.roomId;
                               const targetDoctorId =
                                 viewMode === 'ROOM'
-                                  ? roomDoctors[col.id] || movedApp.doctorId
+                                  ? roomDoctors[col.id] ||
+                                    doctors.find((d) => d.defaultRoomId === col.id)?.id ||
+                                    movedApp.doctorId
                                   : col.id;
+
+                              // When dropping in ROOM view, prevent mismatched doctor-room moves if different
+                              if (
+                                viewMode === 'ROOM' &&
+                                targetDoctorId &&
+                                targetDoctorId !== movedApp.doctorId
+                              ) {
+                                const assignedDoc = doctors.find((d) => d.id === targetDoctorId);
+                                const docName = assignedDoc?.nickname || assignedDoc?.fullName || 'แพทย์ประจำห้อง';
+                                const movedDoc = doctors.find((d) => d.id === movedApp.doctorId);
+                                const movedDocName = movedDoc?.nickname || movedDoc?.fullName || 'แพทย์เดิม';
+                                setActionNotice(
+                                  `⚠️ ไม่สามารถย้ายคิวของ ${movedDocName} มาห้องของ ${docName} ได้ (ห้องกับแพทย์ต้องตรงกัน)`
+                                );
+                                return;
+                              }
 
                               if (
                                 timeStr === movedApp.startTime &&

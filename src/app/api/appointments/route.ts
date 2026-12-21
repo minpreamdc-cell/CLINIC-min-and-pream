@@ -173,6 +173,38 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'ไม่พบสาขาของระบบ' }, { status: 500 });
     }
 
+    // ROOM-DOCTOR MATCH VALIDATION:
+    // Ensure the selected doctor matches the assigned doctor for this room on this date
+    const [targetRoom, allActiveDoctors, dailySetting] = await Promise.all([
+      prisma.room.findUnique({ where: { id: roomId } }),
+      prisma.doctor.findMany({ where: { isActive: true } }),
+      prisma.clinicSetting.findUnique({ where: { id: `room_doctors_${date}` } }),
+    ]);
+    let dailyRoomMap: Record<string, string> = {};
+    if (dailySetting?.clinicNameEn) {
+      try {
+        const parsed = JSON.parse(dailySetting.clinicNameEn);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          dailyRoomMap = parsed;
+        }
+      } catch {}
+    }
+    const assignedDoctorId =
+      dailyRoomMap[roomId] ||
+      allActiveDoctors.find((d: any) => d.defaultRoomId === roomId)?.id ||
+      null;
+    if (assignedDoctorId && assignedDoctorId !== doctorId) {
+      const assignedDoc = allActiveDoctors.find((d: any) => d.id === assignedDoctorId);
+      const roomLabel = targetRoom?.name || 'ห้องตรวจนี้';
+      const docLabel = assignedDoc?.nickname || assignedDoc?.fullName || 'แพทย์ประจำห้อง';
+      return NextResponse.json(
+        {
+          error: `${roomLabel} วันที่ ${date} เป็นของ ${docLabel} กรุณาเลือกห้องให้ตรงกับแพทย์ หรือเปลี่ยนแพทย์ประจำห้องก่อน`,
+        },
+        { status: 400 }
+      );
+    }
+
     // SERVER-SIDE CONCURRENCY & CONFLICT PROTECTION:
     // Check doctor conflict & room conflict using atomic transaction to prevent simultaneous double-booking
     const result = await prisma.$transaction(async (tx) => {

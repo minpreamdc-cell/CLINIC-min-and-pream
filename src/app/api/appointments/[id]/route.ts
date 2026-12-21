@@ -91,6 +91,37 @@ export async function PATCH(
       const endMin = startMin + targetDuration;
       const targetEnd = minutesToTime(endMin);
 
+      // ROOM-DOCTOR MATCH VALIDATION:
+      const [targetRoom, allActiveDoctors, dailySetting] = await Promise.all([
+        prisma.room.findUnique({ where: { id: targetRoomId } }),
+        prisma.doctor.findMany({ where: { isActive: true } }),
+        prisma.clinicSetting.findUnique({ where: { id: `room_doctors_${targetDate}` } }),
+      ]);
+      let dailyRoomMap: Record<string, string> = {};
+      if (dailySetting?.clinicNameEn) {
+        try {
+          const parsed = JSON.parse(dailySetting.clinicNameEn);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            dailyRoomMap = parsed;
+          }
+        } catch {}
+      }
+      const assignedDoctorId =
+        dailyRoomMap[targetRoomId] ||
+        allActiveDoctors.find((d: any) => d.defaultRoomId === targetRoomId)?.id ||
+        null;
+      if (assignedDoctorId && assignedDoctorId !== targetDoctorId) {
+        const assignedDoc = allActiveDoctors.find((d: any) => d.id === assignedDoctorId);
+        const roomLabel = targetRoom?.name || 'ห้องตรวจนี้';
+        const docLabel = assignedDoc?.nickname || assignedDoc?.fullName || 'แพทย์ประจำห้อง';
+        return NextResponse.json(
+          {
+            error: `${roomLabel} วันที่ ${targetDate} เป็นของ ${docLabel} ไม่สามารถย้าย/ลงนัดแพทย์ที่ไม่ตรงห้องได้`,
+          },
+          { status: 400 }
+        );
+      }
+
       // Check collision
       const collisions = await prisma.appointment.findMany({
         where: {
