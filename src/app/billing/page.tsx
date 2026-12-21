@@ -1335,173 +1335,6 @@ function BillingContent() {
                 />
               </div>
 
-              {/* Quick SSO 900 Baht Split-Billing Shortcut */}
-              {activeInvoice.balanceDue > 0 && (
-                <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2 text-indigo-950">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-indigo-600 shrink-0" />
-                    <span>
-                      ใช้สิทธิ <strong>ประกันสังคม (ขูด/อุด/ถอน 900฿/ปี)</strong> แยกบิลอัตโนมัติ:
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const ssoClaim = Math.min(900, activeInvoice.balanceDue);
-                      const patientPay = Math.max(0, activeInvoice.balanceDue - ssoClaim);
-                      const rows: any[] = [
-                        {
-                          method: 'INSURANCE_CLAIM',
-                          amount: String(ssoClaim),
-                          details: 'เบิกประกันสังคม ทันตกรรม 900฿',
-                        },
-                      ];
-                      if (patientPay > 0) {
-                        rows.push({
-                          method: 'TRANSFER',
-                          amount: String(patientPay),
-                          details: 'คนไข้ชำระส่วนต่าง PromptPay',
-                        });
-                      }
-                      setSplitPayments(rows);
-                    }}
-                    className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold shadow-2xs"
-                  >
-                    ⚡ แยกยอดประกันสังคม 900฿ + ส่วนต่าง
-                  </button>
-                </div>
-              )}
-
-              {/* Split Payment Channels */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800">
-                    ช่องทางการชำระเงิน (สามารถแยกหลายช่องทางในบิลเดียว)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAddSplitRow}
-                    className="text-xs text-sky-600 hover:underline font-semibold flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>เพิ่มช่องทาง</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {splitPayments.map((p, idx) => (
-                    <div key={idx} className="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
-                      <select
-                        value={p.method}
-                        onChange={(e) => handleSplitRowChange(idx, 'method', e.target.value)}
-                        className="w-36 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"
-                      >
-                        <option value="TRANSFER">โอนเงิน / QR</option>
-                        <option value="CASH">เงินสด (Cash)</option>
-                        <option value="CREDIT_CARD">บัตรเครดิต</option>
-                        <option value="DEPOSIT_USE">หักเงินมัดจำ</option>
-                        <option value="INSURANCE_CLAIM">เบิกสิทธิ/ลูกหนี้</option>
-                      </select>
-
-                      <input
-                        type="number"
-                        placeholder="จำนวนเงิน (บาท)..."
-                        value={p.amount}
-                        onChange={(e) => handleSplitRowChange(idx, 'amount', e.target.value)}
-                        className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg font-mono font-bold"
-                      />
-
-                      <input
-                        type="text"
-                        placeholder="รายละเอียด เช่น KBank..."
-                        value={p.details}
-                        onChange={(e) => handleSplitRowChange(idx, 'details', e.target.value)}
-                        className="w-28 px-2 py-1.5 text-xs border border-slate-300 rounded-lg"
-                      />
-
-                      {splitPayments.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSplitRow(idx)}
-                          className="text-rose-500 hover:text-rose-700 text-xs px-1"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Dynamic Thai PromptPay QR Display whenever TRANSFER / QR is selected */}
-              {(() => {
-                const qrRow = splitPayments.find(
-                  (p) => p.method === 'TRANSFER' && parseFloat(p.amount) > 0
-                );
-                if (!qrRow) return null;
-                const qrAmt = parseFloat(qrRow.amount) || 0;
-                return (
-                  <div className="p-4 rounded-2xl bg-gradient-to-r from-sky-900 to-teal-900 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md">
-                    <div className="space-y-1 text-xs">
-                      <span className="px-2 py-0.5 rounded bg-sky-500/30 text-sky-200 font-bold text-[10px]">
-                        THAI QR PROMPTPAY • พร้อมเพย์คลินิก
-                      </span>
-                      <h4 className="text-sm font-black">
-                        สแกน QR เพื่อชำระเงินจำนวน {formatCurrency(qrAmt)}
-                      </h4>
-                      <p className="text-sky-200 text-[11px]">
-                        ชื่อบัญชี: บจก. คลินิกทันตกรรมหมอมิน หมอพรีม (PromptPay ID: 0105567012345)
-                      </p>
-                      <p className="text-emerald-300 text-[10px] font-semibold">
-                        ✓ ยอดเงินระบุใน QR อัตโนมัติ ไม่ต้องกรอกตัวเลขซ้ำ
-                      </p>
-                    </div>
-                    <div className="bg-white p-2.5 rounded-xl shadow-md shrink-0 flex flex-col items-center">
-                      {/* Crisp SVG QR Code representation */}
-                      <svg
-                        viewBox="0 0 100 100"
-                        className="w-24 h-24 text-slate-900"
-                        fill="currentColor"
-                      >
-                        <path d="M5,5 h28 v28 h-28 z M10,10 v18 h18 v-18 z M14,14 h10 v10 h-10 z" />
-                        <path d="M67,5 h28 v28 h-28 z M72,10 v18 h18 v-18 z M76,14 h10 v10 h-10 z" />
-                        <path d="M5,67 h28 v28 h-28 z M10,72 v18 h18 v-18 z M14,76 h10 v10 h-10 z" />
-                        <rect x="38" y="8" width="6" height="6" />
-                        <rect x="50" y="8" width="10" height="6" />
-                        <rect x="38" y="20" width="12" height="6" />
-                        <rect x="54" y="20" width="6" height="12" />
-                        <rect x="8" y="40" width="12" height="6" />
-                        <rect x="26" y="40" width="8" height="14" />
-                        <rect x="40" y="38" width="20" height="20" rx="3" fill="#0284c7" />
-                        <rect x="66" y="40" width="10" height="8" />
-                        <rect x="82" y="40" width="12" height="12" />
-                        <rect x="38" y="64" width="8" height="12" />
-                        <rect x="52" y="64" width="14" height="8" />
-                        <rect x="72" y="66" width="10" height="10" />
-                        <rect x="86" y="68" width="8" height="18" />
-                        <rect x="40" y="82" width="16" height="10" />
-                        <rect x="62" y="80" width="18" height="12" />
-                      </svg>
-                      <span className="text-[9px] font-mono font-bold text-sky-900 mt-1">
-                        {formatCurrency(qrAmt)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Total & Remaining calculation */}
-              <div className="p-3 bg-sky-50/70 border border-sky-200 rounded-xl space-y-1 text-xs">
-                <div className="flex justify-between font-bold text-sky-950">
-                  <span>ยอดที่จะรับชำระในครั้งนี้:</span>
-                  <span className="font-mono text-sm">{formatCurrency(totalBeingPaid)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>ยอดค้างชำระคงเหลือหลังชำระ:</span>
-                  <span className="font-mono font-bold text-amber-800">{formatCurrency(remainingAfterThisPay)}</span>
-                </div>
-              </div>
-
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                 {activeInvoice.visitId ? (
                   <Link
@@ -1719,27 +1552,68 @@ function BillingContent() {
                           : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                       }`}
                     >
-                      โอน{pmEnabled.TRANSFER && pmAmounts.TRANSFER ? ` (${Number(pmAmounts.TRANSFER).toLocaleString()} บาท)` : ''}
+                      โอนเงิน / QR-CODE{pmEnabled.TRANSFER && pmAmounts.TRANSFER ? ` (${Number(pmAmounts.TRANSFER).toLocaleString()} บาท)` : ''}
                     </button>
 
                     {pmEnabled.TRANSFER && (
-                      <div className="flex items-center justify-end gap-2">
-                        <span className="text-[11px] font-bold text-emerald-800">ยอดโอน:</span>
-                        <div className="flex rounded-xl overflow-hidden border border-emerald-300 w-44">
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={pmAmounts.TRANSFER}
-                            onChange={(e) =>
-                              setPmAmounts((prev) => ({ ...prev, TRANSFER: e.target.value }))
-                            }
-                            className="w-full px-3 py-1.5 font-mono font-bold text-right text-slate-900 focus:outline-none"
-                          />
-                          <span className="px-2.5 py-1.5 bg-emerald-50 border-l border-emerald-300 text-emerald-700 font-semibold">
-                            บาท
-                          </span>
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-end gap-2">
+                          <span className="text-[11px] font-bold text-emerald-800">ยอดโอน / QR:</span>
+                          <div className="flex rounded-xl overflow-hidden border border-emerald-300 w-44">
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={pmAmounts.TRANSFER}
+                              onChange={(e) =>
+                                setPmAmounts((prev) => ({ ...prev, TRANSFER: e.target.value }))
+                              }
+                              className="w-full px-3 py-1.5 font-mono font-bold text-right text-slate-900 focus:outline-none"
+                            />
+                            <span className="px-2.5 py-1.5 bg-emerald-50 border-l border-emerald-300 text-emerald-700 font-semibold">
+                              บาท
+                            </span>
+                          </div>
                         </div>
+
+                        {/* PromptPay QR Card */}
+                        {Number(pmAmounts.TRANSFER || 0) > 0 && (
+                          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-sky-900 to-teal-900 text-white flex items-center justify-between gap-3 shadow-md">
+                            <div className="space-y-1 text-[11px] min-w-0">
+                              <div className="inline-block px-2 py-0.5 rounded bg-white/15 text-[9px] font-extrabold tracking-wider">
+                                THAI QR PROMPTPAY • พร้อมเพย์คลินิก
+                              </div>
+                              <div className="font-extrabold text-sm">
+                                สแกน QR จำนวน {formatCurrency(Number(pmAmounts.TRANSFER || 0))}
+                              </div>
+                              <div className="text-[10px] text-sky-100/85">
+                                บจก. คลินิกทันตกรรมหมอมิน หมอพรีม
+                              </div>
+                              <div className="text-[10px] text-emerald-300 font-semibold">
+                                ✓ PromptPay ID: 0105567012345
+                              </div>
+                            </div>
+                            <div className="bg-white p-2 rounded-xl text-center shrink-0">
+                              <div className="w-16 h-16 grid grid-cols-5 grid-rows-5 gap-0.5">
+                                {[
+                                  1,1,1,0,1,
+                                  1,0,1,1,0,
+                                  1,1,0,1,1,
+                                  0,1,1,0,1,
+                                  1,0,1,1,1,
+                                ].map((v, i) => (
+                                  <div
+                                    key={i}
+                                    className={v ? (i === 12 ? 'bg-sky-600 rounded-xs' : 'bg-slate-900') : 'bg-transparent'}
+                                  />
+                                ))}
+                              </div>
+                              <div className="text-[9px] font-mono font-bold text-slate-800 mt-1">
+                                {Number(pmAmounts.TRANSFER || 0).toLocaleString()} ฿
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
