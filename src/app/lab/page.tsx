@@ -18,6 +18,7 @@ export default function DentalLabPage() {
   const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
 
   const [doctorId, setDoctorId] = useState('');
+  const [labCatalog, setLabCatalog] = useState<any[]>([]);
   const [toothNumber, setToothNumber] = useState('21');
   const [workType, setWorkType] = useState('CROWN');
   const [labCompanyName, setLabCompanyName] = useState('โมเดิร์น เดนทัล แลป');
@@ -36,15 +37,20 @@ export default function DentalLabPage() {
     setLoading(true);
     try {
       const q = statusFilter !== 'all' ? `?status=${statusFilter}` : '';
-      const [oRes, dRes] = await Promise.all([
+      const [oRes, dRes, cRes] = await Promise.all([
         fetch(`/api/lab/orders${q}`),
         fetch('/api/settings'),
+        fetch('/api/lab/catalog'),
       ]);
       const oData = await oRes.json();
       const dData = await dRes.json();
+      const cData = await cRes.json();
 
       setOrders(oData.orders || []);
       setDoctors(dData.doctors || []);
+      if (Array.isArray(cData?.items)) {
+        setLabCatalog(cData.items);
+      }
       if (dData.doctors?.length > 0 && !doctorId) {
         setDoctorId(dData.doctors[0].id);
       }
@@ -375,15 +381,30 @@ export default function DentalLabPage() {
                   <label className="block font-semibold text-slate-700 mb-1">ประเภทงานแลป *</label>
                   <select
                     value={workType}
-                    onChange={(e) => setWorkType(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setWorkType(val);
+                      const found = labCatalog.find((c) => c.code === val || c.nameTh === val);
+                      if (found?.labVendor) setLabCompanyName(found.labVendor);
+                    }}
                     className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
                   >
-                    <option value="CROWN">ครอบฟัน (Crown)</option>
-                    <option value="BRIDGE">สะพานฟัน (Bridge)</option>
-                    <option value="DENTURE">ฟันปลอม (Denture)</option>
-                    <option value="RETAINER">รีเทนเนอร์ (Retainer)</option>
-                    <option value="ALIGNER">แผ่นจัดฟันใส (Aligner)</option>
-                    <option value="NIGHT_GUARD">เฝือกสบฟัน (Night Guard)</option>
+                    {labCatalog.length > 0 ? (
+                      labCatalog.map((c) => (
+                        <option key={c.id} value={c.code}>
+                          {c.nameTh} {c.nameEn ? `(${c.nameEn})` : ''}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="CROWN">ครอบฟัน (Crown)</option>
+                        <option value="BRIDGE">สะพานฟัน (Bridge)</option>
+                        <option value="DENTURE">ฟันปลอม (Denture)</option>
+                        <option value="RETAINER">รีเทนเนอร์ (Retainer)</option>
+                        <option value="ALIGNER">แผ่นจัดฟันใส (Aligner)</option>
+                        <option value="NIGHT_GUARD">เฝือกสบฟัน (Night Guard)</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>

@@ -28,6 +28,8 @@ import {
   Lock,
   LayoutDashboard,
   Stethoscope,
+  ListChecks,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { SessionUser, UserRole, ROLE_NAMES_TH, MENU_PERMISSIONS } from '@/lib/auth-types';
 import { formatThaiDate } from '@/lib/utils';
@@ -178,6 +180,7 @@ export default function Navbar() {
     { key: 'patients', label: 'คนไข้ & X-Ray', href: '/patients', icon: Users },
     { key: 'recall', label: 'ติดตามคนไข้ & LINE', href: '/recall', icon: BellRing },
     { key: 'billing', label: 'การเงิน & ใบเสร็จ', href: '/billing', icon: CreditCard },
+    { key: 'lab-fees', label: 'จัดการค่าแลป', href: '/lab-fees', icon: FileSpreadsheet },
     { key: 'catalog_group', label: 'หมวดหมู่ / แพ็คเกจจัดฟัน', href: '/ortho', icon: Smile, isGroup: true },
     { key: 'inventory', label: 'คลังเวชภัณฑ์', href: '/inventory', icon: Package },
     { key: 'operations', label: 'อบเครื่องมือ & ตารางหมอ', href: '/operations', icon: ShieldCheck },
@@ -189,6 +192,7 @@ export default function Navbar() {
     { key: 'procedures', label: 'รายการรักษา & ราคา', href: '/procedures', icon: Stethoscope },
     { key: 'ortho', label: 'จัดฟัน', href: '/ortho', icon: Smile },
     { key: 'lab', label: 'งานแลป', href: '/lab', icon: FlaskConical },
+    { key: 'lab-catalog', label: 'ลิสต์งานแลป', href: '/lab-catalog', icon: ListChecks },
   ];
 
   const currentRole = currentUser?.role;

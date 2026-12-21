@@ -33,6 +33,8 @@ export const MENU_PERMISSIONS: Record<string, UserRole[]> = {
   billing: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'FINANCE'],
   ortho: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'DENTIST'],
   lab: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'ASSISTANT'],
+  'lab-catalog': ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'ASSISTANT', 'DENTIST'],
+  'lab-fees': ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'FINANCE'],
   inventory: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'ASSISTANT'],
   operations: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'ASSISTANT'],
   reports: ['ADMIN', 'HEAD_COUNTER', 'COUNTER', 'FINANCE', 'DENTIST'],
