@@ -7,9 +7,11 @@ import { getCurrentUser } from '@/lib/auth';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    const resolvedParams = await Promise.resolve(context.params);
+    const invoiceId = resolvedParams?.id;
     const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json({ error: 'กรุณาเข้าสู่ระบบก่อนใช้งาน' }, { status: 401 });
@@ -61,7 +63,7 @@ export async function POST(
     }
 
     const existing = await prisma.invoice.findUnique({
-      where: { id: params.id },
+      where: { id: invoiceId },
       include: { receipts: true, patient: true },
     });
 
@@ -77,7 +79,7 @@ export async function POST(
     const nextStatus = isReceiptVoid ? 'VOID' : 'CANCELLED';
 
     const updated = await prisma.invoice.update({
-      where: { id: params.id },
+      where: { id: invoiceId },
       data: {
         status: nextStatus,
         balanceDue: 0,
@@ -85,10 +87,16 @@ export async function POST(
     });
 
     if (existing.receipts && existing.receipts.length > 0) {
-      await prisma.receipt.updateMany({
-        where: { invoiceId: params.id },
-        data: { status: 'VOID' },
-      });
+      for (const rc of existing.receipts) {
+        try {
+          await prisma.receipt.update({
+            where: { id: rc.id },
+            data: { status: 'VOID' },
+          });
+        } catch (rcErr) {
+          console.error('Receipt void update error:', rcErr);
+        }
+      }
     }
 
     const voidPayload = {
@@ -100,9 +108,9 @@ export async function POST(
 
     try {
       await prisma.clinicSetting.upsert({
-        where: { id: `invoice_void_${params.id}` },
+        where: { id: `invoice_void_${invoiceId}` },
         create: {
-          id: `invoice_void_${params.id}`,
+          id: `invoice_void_${invoiceId}`,
           clinicNameTh: `ยกเลิกบิล ${existing.invoiceNo}`,
           clinicNameEn: JSON.stringify(voidPayload),
         },
@@ -121,7 +129,7 @@ export async function POST(
           userName: user.fullName || user.username,
           action: isReceiptVoid ? 'VOID_RECEIPT' : 'CANCEL_UNPAID_INVOICE',
           entityType: 'Invoice',
-          entityId: params.id,
+          entityId: invoiceId,
           details: `${isReceiptVoid ? 'ยกเลิกใบเสร็จ' : 'ยกเลิกรายการค้างชำระ'} บิล ${existing.invoiceNo} (คนไข้: ${existing.patient?.firstNameTh || ''} ${existing.patient?.lastNameTh || ''}) เหตุผล: ${reason} | ผู้อนุมัติ (ผู้จัดการ): ${approvingManager.fullName || approvingManager.username}`,
         },
       });
@@ -133,8 +141,11 @@ export async function POST(
       invoice: updated,
       approvedBy: approvingManager.fullName || approvingManager.username,
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Void invoice error:', error);
-    return NextResponse.json({ error: 'ไม่สามารถยกเลิกรายการได้' }, { status: 500 });
+    return NextResponse.json(
+      { error: error?.message || 'ไม่สามารถยกเลิกรายการได้' },
+      { status: 500 }
+    );
   }
 }

@@ -22,6 +22,8 @@ import {
   ShieldAlert,
   ExternalLink,
   X,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { formatThaiDate, formatThaiDateTime, formatCurrency, formatPatientFullName } from '@/lib/utils';
 import LineStatusBadge from '@/components/LineStatusBadge';
@@ -43,6 +45,7 @@ function BillingContent() {
   const [voidTarget, setVoidTarget] = useState<any | null>(null);
   const [voidReason, setVoidReason] = useState('');
   const [voidManagerPassword, setVoidManagerPassword] = useState('');
+  const [showVoidPassword, setShowVoidPassword] = useState(false);
   const [voidError, setVoidError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1833,15 +1836,30 @@ function BillingContent() {
                 <label className="block font-bold text-slate-800">
                   รหัสผ่าน / PIN ผู้จัดการคลินิก <span className="text-rose-600">*</span>
                 </label>
-                <input
-                  type="password"
-                  required
-                  autoComplete="new-password"
-                  value={voidManagerPassword}
-                  onChange={(e) => setVoidManagerPassword(e.target.value)}
-                  placeholder="กรอกรหัสผ่านหรือ PIN ผู้จัดการคลินิก"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
-                />
+                <div className="relative">
+                  <input
+                    type={showVoidPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="new-password"
+                    value={voidManagerPassword}
+                    onChange={(e) => setVoidManagerPassword(e.target.value)}
+                    placeholder="กรอกรหัสผ่านหรือ PIN ผู้จัดการคลินิก"
+                    className="w-full px-3 py-2 pr-10 border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowVoidPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"
+                    aria-label={showVoidPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                    title={showVoidPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                  >
+                    {showVoidPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
                 <p className="text-[10px] text-slate-500">
                   * ระบบจะตรวจสอบสิทธิ์กับบัญชีผู้จัดการคลินิก (ADMIN) และบันทึกชื่อผู้อนุมัติใน Audit Log
                 </p>
