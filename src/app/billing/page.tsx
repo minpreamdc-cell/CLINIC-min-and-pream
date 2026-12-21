@@ -133,6 +133,30 @@ function BillingContent() {
   const [payLoading, setPayLoading] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [pendingBalanceConfirm, setPendingBalanceConfirm] = useState<number | null>(null);
+  const [isPayMethodModalOpen, setIsPayMethodModalOpen] = useState(false);
+  const [payTargetAmount, setPayTargetAmount] = useState(0);
+  const [pmEnabled, setPmEnabled] = useState<{
+    CASH: boolean;
+    INSURANCE_CLAIM: boolean;
+    CREDIT_CARD: boolean;
+    TRANSFER: boolean;
+  }>({
+    CASH: false,
+    INSURANCE_CLAIM: false,
+    CREDIT_CARD: false,
+    TRANSFER: false,
+  });
+  const [pmAmounts, setPmAmounts] = useState<{
+    CASH: string;
+    INSURANCE_CLAIM: string;
+    CREDIT_CARD: string;
+    TRANSFER: string;
+  }>({
+    CASH: '',
+    INSURANCE_CLAIM: '',
+    CREDIT_CARD: '',
+    TRANSFER: '',
+  });
 
   // Easy Petty Cash / Daily Clinic Expenses state
   const [expenses, setExpenses] = useState<
@@ -275,18 +299,74 @@ function BillingContent() {
     ? Math.max(0, activeInvoice.balanceDue - totalBeingPaid)
     : 0;
 
-  const executeProcessPayment = async () => {
-    if (!activeInvoice) return;
+  const openPayMethodModal = (targetAmount: number) => {
     setPendingBalanceConfirm(null);
+    setPayTargetAmount(targetAmount);
+    setPmEnabled({
+      CASH: false,
+      INSURANCE_CLAIM: false,
+      CREDIT_CARD: false,
+      TRANSFER: false,
+    });
+    setPmAmounts({
+      CASH: '',
+      INSURANCE_CLAIM: '',
+      CREDIT_CARD: '',
+      TRANSFER: '',
+    });
+    setPayError(null);
+    setIsPayMethodModalOpen(true);
+  };
+
+  const pmTotalEntered =
+    (pmEnabled.CASH ? Math.max(0, Number(pmAmounts.CASH) || 0) : 0) +
+    (pmEnabled.INSURANCE_CLAIM ? Math.max(0, Number(pmAmounts.INSURANCE_CLAIM) || 0) : 0) +
+    (pmEnabled.CREDIT_CARD ? Math.max(0, Number(pmAmounts.CREDIT_CARD) || 0) : 0) +
+    (pmEnabled.TRANSFER ? Math.max(0, Number(pmAmounts.TRANSFER) || 0) : 0);
+
+  const submitPayMethods = async (printAfter: boolean) => {
+    if (!activeInvoice) return;
+    const rows: any[] = [];
+    if (pmEnabled.CASH && Number(pmAmounts.CASH) > 0) {
+      rows.push({ method: 'CASH', amount: String(Number(pmAmounts.CASH)), details: 'เงินสด' });
+    }
+    if (pmEnabled.INSURANCE_CLAIM && Number(pmAmounts.INSURANCE_CLAIM) > 0) {
+      rows.push({
+        method: 'INSURANCE_CLAIM',
+        amount: String(Number(pmAmounts.INSURANCE_CLAIM)),
+        details: 'เบิกประกันสังคม',
+      });
+    }
+    if (pmEnabled.CREDIT_CARD && Number(pmAmounts.CREDIT_CARD) > 0) {
+      rows.push({
+        method: 'CREDIT_CARD',
+        amount: String(Number(pmAmounts.CREDIT_CARD)),
+        details: 'บัตรเครดิต',
+      });
+    }
+    if (pmEnabled.TRANSFER && Number(pmAmounts.TRANSFER) > 0) {
+      rows.push({
+        method: 'TRANSFER',
+        amount: String(Number(pmAmounts.TRANSFER)),
+        details: 'โอนเงิน / PromptPay',
+      });
+    }
+
+    if (rows.length === 0 || Math.abs(pmTotalEntered - payTargetAmount) > 0.01) {
+      setPayError(
+        `กรุณาระบุยอดชำระให้ตรงกับยอดชำระวันนี้ (${formatCurrency(payTargetAmount)})`
+      );
+      return;
+    }
+
     setPayLoading(true);
     setPayError(null);
-
     try {
       const res = await fetch(`/api/invoices/${activeInvoice.id}/pay`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          payments: splitPayments,
+          payments: rows,
           paymentDate: new Date(`${paymentDate}T12:00:00Z`).toISOString(),
         }),
       });
@@ -294,13 +374,22 @@ function BillingContent() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
+      setIsPayMethodModalOpen(false);
       setActiveInvoice(null);
-      fetchBillingData();
+      await fetchBillingData();
+
+      if (printAfter && data?.receipt?.id) {
+        window.open(`/billing/receipts/${data.receipt.id}`, '_blank');
+      }
     } catch (err: any) {
-      setPayError(err.message || 'Payment processing failed');
+      setPayError(err.message || 'ไม่สามารถบันทึกการชำระเงินได้');
     } finally {
       setPayLoading(false);
     }
+  };
+
+  const executeProcessPayment = async () => {
+    openPayMethodModal(totalBeingPaid);
   };
 
   const handleProcessPayment = async (e: React.FormEvent) => {
@@ -1514,8 +1603,214 @@ function BillingContent() {
                     onClick={executeProcessPayment}
                     className="px-7 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
                   >
-                    {payLoading ? 'กำลังบันทึก...' : 'ตกลง'}
+                    ตกลง
                   </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Step 2: ชำระด้วย (Payment Methods + บันทึก/พิมพ์ใบเสร็จ) */}
+          {isPayMethodModalOpen && (
+            <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4 animate-in fade-in">
+              <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                  <h4 className="text-base font-extrabold text-slate-900">ชำระด้วย</h4>
+                  <button
+                    type="button"
+                    onClick={() => setIsPayMethodModalOpen(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                    aria-label="ปิด"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-5 space-y-3 text-xs">
+                  {payError && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold flex items-center gap-1.5">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <span>{payError}</span>
+                    </div>
+                  )}
+
+                  {/* Toggle Rows: เงินสด / ประกันสังคม / เครดิต */}
+                  {(
+                    [
+                      { key: 'CASH', label: 'เงินสด:' },
+                      { key: 'INSURANCE_CLAIM', label: 'ประกันสังคม:' },
+                      { key: 'CREDIT_CARD', label: 'เครดิต:' },
+                    ] as const
+                  ).map((row) => {
+                    const isOn = pmEnabled[row.key];
+                    return (
+                      <div key={row.key} className="flex items-center gap-3 pb-2 border-b border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextOn = !isOn;
+                            const remaining = Math.max(
+                              0,
+                              payTargetAmount - pmTotalEntered
+                            );
+                            setPmEnabled((prev) => ({ ...prev, [row.key]: nextOn }));
+                            setPmAmounts((prev) => ({
+                              ...prev,
+                              [row.key]: nextOn
+                                ? prev[row.key] || (remaining > 0 ? String(remaining) : '')
+                                : '',
+                            }));
+                          }}
+                          className="shrink-0"
+                          aria-label={`เปิด/ปิด ${row.label}`}
+                        >
+                          <span
+                            className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                              isOn ? 'bg-teal-600 justify-end' : 'bg-slate-300 justify-start'
+                            }`}
+                          >
+                            <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
+                          </span>
+                        </button>
+                        <span className="w-24 font-bold text-slate-800 shrink-0">{row.label}</span>
+                        <div className="flex-1 flex rounded-xl overflow-hidden border border-slate-300">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            disabled={!isOn}
+                            value={isOn ? pmAmounts[row.key] : ''}
+                            onChange={(e) =>
+                              setPmAmounts((prev) => ({ ...prev, [row.key]: e.target.value }))
+                            }
+                            placeholder={isOn ? '0' : ''}
+                            className="w-full px-3 py-2 font-mono font-bold text-right text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none"
+                          />
+                          <span className="px-3 py-2 bg-slate-100 border-l border-slate-300 text-slate-600 font-semibold flex items-center">
+                            บาท
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {/* Big Green โอน Button */}
+                  <div className="space-y-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextOn = !pmEnabled.TRANSFER;
+                        const otherSum =
+                          (pmEnabled.CASH ? Number(pmAmounts.CASH) || 0 : 0) +
+                          (pmEnabled.INSURANCE_CLAIM
+                            ? Number(pmAmounts.INSURANCE_CLAIM) || 0
+                            : 0) +
+                          (pmEnabled.CREDIT_CARD ? Number(pmAmounts.CREDIT_CARD) || 0 : 0);
+                        const rem = Math.max(0, payTargetAmount - otherSum);
+                        setPmEnabled((prev) => ({ ...prev, TRANSFER: nextOn }));
+                        setPmAmounts((prev) => ({
+                          ...prev,
+                          TRANSFER: nextOn ? String(rem) : '',
+                        }));
+                      }}
+                      className={`w-full py-2.5 rounded-xl font-extrabold text-sm transition-colors shadow-sm ${
+                        pmEnabled.TRANSFER
+                          ? 'bg-emerald-700 text-white ring-2 ring-emerald-300'
+                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      }`}
+                    >
+                      โอน{pmEnabled.TRANSFER && pmAmounts.TRANSFER ? ` (${Number(pmAmounts.TRANSFER).toLocaleString()} บาท)` : ''}
+                    </button>
+
+                    {pmEnabled.TRANSFER && (
+                      <div className="flex items-center justify-end gap-2">
+                        <span className="text-[11px] font-bold text-emerald-800">ยอดโอน:</span>
+                        <div className="flex rounded-xl overflow-hidden border border-emerald-300 w-44">
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={pmAmounts.TRANSFER}
+                            onChange={(e) =>
+                              setPmAmounts((prev) => ({ ...prev, TRANSFER: e.target.value }))
+                            }
+                            className="w-full px-3 py-1.5 font-mono font-bold text-right text-slate-900 focus:outline-none"
+                          />
+                          <span className="px-2.5 py-1.5 bg-emerald-50 border-l border-emerald-300 text-emerald-700 font-semibold">
+                            บาท
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Summary Totals */}
+                  {(() => {
+                    const isMatch = Math.abs(pmTotalEntered - payTargetAmount) <= 0.01;
+                    return (
+                      <div className="pt-3 space-y-2">
+                        <div className="flex items-center justify-end gap-3">
+                          <span className="font-bold text-slate-700">รวม:</span>
+                          <div
+                            className={`flex items-center rounded-xl overflow-hidden border w-44 ${
+                              isMatch ? 'border-emerald-400 bg-emerald-50/40' : 'border-rose-400 bg-rose-50/30'
+                            }`}
+                          >
+                            <input
+                              type="text"
+                              readOnly
+                              value={pmTotalEntered.toLocaleString()}
+                              className={`w-full px-3 py-2 font-mono font-bold text-right bg-transparent focus:outline-none ${
+                                isMatch ? 'text-emerald-800' : 'text-rose-700'
+                              }`}
+                            />
+                            {!isMatch && (
+                              <span className="pr-2 text-rose-500 font-extrabold">!</span>
+                            )}
+                            <span className="px-3 py-2 bg-slate-100 border-l border-slate-200 text-slate-600 font-semibold">
+                              บาท
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-3">
+                          <span className="font-bold text-slate-700">ยอดชำระวันนี้:</span>
+                          <div className="flex items-center rounded-xl overflow-hidden border border-slate-300 bg-slate-100 w-44">
+                            <input
+                              type="text"
+                              readOnly
+                              value={payTargetAmount.toLocaleString()}
+                              className="w-full px-3 py-2 font-mono font-bold text-right text-slate-900 bg-transparent focus:outline-none"
+                            />
+                            <span className="px-3 py-2 bg-slate-200 border-l border-slate-300 text-slate-600 font-semibold">
+                              บาท
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Footer Action Buttons: บันทึกใบเสร็จ & พิมพ์ใบเสร็จ */}
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      disabled={payLoading || Math.abs(pmTotalEntered - payTargetAmount) > 0.01}
+                      onClick={() => submitPayMethods(false)}
+                      className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm disabled:opacity-40 transition-colors"
+                    >
+                      {payLoading ? 'กำลังบันทึก...' : 'บันทึกใบเสร็จ'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={payLoading || Math.abs(pmTotalEntered - payTargetAmount) > 0.01}
+                      onClick={() => submitPayMethods(true)}
+                      className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm disabled:opacity-40 transition-colors flex items-center gap-1.5"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>พิมพ์ใบเสร็จ</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
