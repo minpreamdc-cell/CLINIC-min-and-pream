@@ -18,9 +18,11 @@ import {
   User,
   ExternalLink,
   AlertCircle,
+  Calendar,
 } from 'lucide-react';
 import { formatPatientFullName, formatCurrency } from '@/lib/utils';
 import LineStatusBadge from '@/components/LineStatusBadge';
+import NextVisitModal from '@/components/NextVisitModal';
 
 interface CounterTreatmentModalProps {
   isOpen: boolean;
@@ -116,6 +118,7 @@ export default function CounterTreatmentModal({
   const [selectedDoctorId, setSelectedDoctorId] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sendingBilling, setSendingBilling] = useState(false);
+  const [isNextVisitOpen, setIsNextVisitOpen] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -789,7 +792,7 @@ export default function CounterTreatmentModal({
                                 .filter((item: any) => item.procedureCode === 'D70')
                                 .reduce(
                                   (sum: number, item: any) =>
-                                    sum + Number(item.totalPrice ?? item.unitPrice ?? 0),
+                                    sum + Number(item.netAmount ?? item.totalPrice ?? item.unitPrice ?? 0),
                                   0
                                 );
                               const liveRemaining = Math.max(
@@ -1323,19 +1326,71 @@ export default function CounterTreatmentModal({
                   {formatCurrency(totalAmount)}
                 </span>
               </div>
-              <button
-                type="button"
-                disabled={sendingBilling}
-                onClick={handleGoToPayment}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 text-white text-xs font-extrabold shadow-md shadow-sky-600/20 flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all"
-              >
-                <CreditCard className="w-4 h-4" />
-                <span>{sendingBilling ? 'กำลังส่งชำระเงิน...' : 'ไปหน้าชำระเงิน'}</span>
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={sendingBilling}
+                  onClick={() => setIsNextVisitOpen(true)}
+                  className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white text-xs font-extrabold shadow-md shadow-sky-600/20 flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>บันทึก + นัดครั้งถัดไป</span>
+                </button>
+                <p className="text-[10px] text-slate-500 text-center -mt-1">
+                  บันทึกแล้วกำหนดวันนัดครั้งถัดไปก่อนส่งชำระเงิน
+                </p>
+
+                <button
+                  type="button"
+                  disabled={sendingBilling}
+                  onClick={handleGoToPayment}
+                  className="w-full py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50 transition-all"
+                >
+                  <CreditCard className="w-4 h-4" />
+                  <span>{sendingBilling ? 'กำลังส่งชำระเงิน...' : 'ส่งชำระเงิน'}</span>
+                </button>
+                <p className="text-[10px] text-slate-500 text-center -mt-1">
+                  บันทึก และส่งชำระเงินโดยไม่ต้องนัดหมาย
+                </p>
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      <NextVisitModal
+        isOpen={isNextVisitOpen}
+        onClose={() => setIsNextVisitOpen(false)}
+        visit={visitData}
+        onConfirmAndSendToBilling={async (nv) => {
+          setIsNextVisitOpen(false);
+          try {
+            if (nv.nextDate && nv.nextTime) {
+              await fetch('/api/appointments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  patientId: patient.id,
+                  doctorId: nv.doctorId || selectedDoctorId || visitData.doctorId,
+                  typeId: nv.typeId || undefined,
+                  appointmentDate: nv.nextDate,
+                  startTime: nv.nextTime,
+                  durationMinutes: nv.durationMinutes || 30,
+                  notes: [
+                    nv.typeName ? `นัดเพื่อ: ${nv.typeName}` : '',
+                    nv.counterNote || '',
+                  ]
+                    .filter(Boolean)
+                    .join(' | '),
+                }),
+              });
+            }
+          } catch (e) {
+            console.error('Create next visit error:', e);
+          }
+          await handleGoToPayment();
+        }}
+      />
     </div>
   );
 }
