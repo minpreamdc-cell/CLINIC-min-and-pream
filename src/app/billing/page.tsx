@@ -378,8 +378,8 @@ function BillingContent() {
       setActiveInvoice(null);
       await fetchBillingData();
 
-      if (printAfter && data?.receipt?.id) {
-        window.open(`/billing/receipts/${data.receipt.id}`, '_blank');
+      if (data?.receipt?.id) {
+        window.location.href = `/billing/receipts/${data.receipt.id}`;
       }
     } catch (err: any) {
       setPayError(err.message || 'ไม่สามารถบันทึกการชำระเงินได้');
@@ -1467,117 +1467,79 @@ function BillingContent() {
                     </div>
                   )}
 
-                  {/* Toggle Rows: เงินสด / ประกันสังคม / เครดิต */}
+                  {/* Toggle Rows: เงินสด / ประกันสังคม / เครดิต / โอนเงิน / QR */}
                   {(
                     [
                       { key: 'CASH', label: 'เงินสด:' },
                       { key: 'INSURANCE_CLAIM', label: 'ประกันสังคม:' },
                       { key: 'CREDIT_CARD', label: 'เครดิต:' },
+                      { key: 'TRANSFER', label: 'โอนเงิน / QR:' },
                     ] as const
                   ).map((row) => {
                     const isOn = pmEnabled[row.key];
+                    const otherSum =
+                      (row.key !== 'CASH' && pmEnabled.CASH ? Math.max(0, Number(pmAmounts.CASH) || 0) : 0) +
+                      (row.key !== 'INSURANCE_CLAIM' && pmEnabled.INSURANCE_CLAIM
+                        ? Math.max(0, Number(pmAmounts.INSURANCE_CLAIM) || 0)
+                        : 0) +
+                      (row.key !== 'CREDIT_CARD' && pmEnabled.CREDIT_CARD
+                        ? Math.max(0, Number(pmAmounts.CREDIT_CARD) || 0)
+                        : 0) +
+                      (row.key !== 'TRANSFER' && pmEnabled.TRANSFER
+                        ? Math.max(0, Number(pmAmounts.TRANSFER) || 0)
+                        : 0);
+                    const remainingForThis = Math.max(0, payTargetAmount - otherSum);
+
                     return (
-                      <div key={row.key} className="flex items-center gap-3 pb-2 border-b border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nextOn = !isOn;
-                            const remaining = Math.max(
-                              0,
-                              payTargetAmount - pmTotalEntered
-                            );
-                            setPmEnabled((prev) => ({ ...prev, [row.key]: nextOn }));
-                            setPmAmounts((prev) => ({
-                              ...prev,
-                              [row.key]: nextOn
-                                ? prev[row.key] || (remaining > 0 ? String(remaining) : '')
-                                : '',
-                            }));
-                          }}
-                          className="shrink-0"
-                          aria-label={`เปิด/ปิด ${row.label}`}
-                        >
-                          <span
-                            className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${
-                              isOn ? 'bg-teal-600 justify-end' : 'bg-slate-300 justify-start'
-                            }`}
+                      <div key={row.key} className="space-y-2 pb-2 border-b border-slate-100">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextOn = !isOn;
+                              setPmEnabled((prev) => ({ ...prev, [row.key]: nextOn }));
+                              setPmAmounts((prev) => ({
+                                ...prev,
+                                [row.key]: nextOn
+                                  ? remainingForThis > 0
+                                    ? String(remainingForThis)
+                                    : ''
+                                  : '',
+                              }));
+                            }}
+                            className="shrink-0"
+                            aria-label={`เปิด/ปิด ${row.label}`}
                           >
-                            <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
-                          </span>
-                        </button>
-                        <span className="w-24 font-bold text-slate-800 shrink-0">{row.label}</span>
-                        <div className="flex-1 flex rounded-xl overflow-hidden border border-slate-300">
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            disabled={!isOn}
-                            value={isOn ? pmAmounts[row.key] : ''}
-                            onChange={(e) =>
-                              setPmAmounts((prev) => ({ ...prev, [row.key]: e.target.value }))
-                            }
-                            placeholder={isOn ? '0' : ''}
-                            className="w-full px-3 py-2 font-mono font-bold text-right text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none"
-                          />
-                          <span className="px-3 py-2 bg-slate-100 border-l border-slate-300 text-slate-600 font-semibold flex items-center">
-                            บาท
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* Big Green โอน Button */}
-                  <div className="space-y-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextOn = !pmEnabled.TRANSFER;
-                        const otherSum =
-                          (pmEnabled.CASH ? Number(pmAmounts.CASH) || 0 : 0) +
-                          (pmEnabled.INSURANCE_CLAIM
-                            ? Number(pmAmounts.INSURANCE_CLAIM) || 0
-                            : 0) +
-                          (pmEnabled.CREDIT_CARD ? Number(pmAmounts.CREDIT_CARD) || 0 : 0);
-                        const rem = Math.max(0, payTargetAmount - otherSum);
-                        setPmEnabled((prev) => ({ ...prev, TRANSFER: nextOn }));
-                        setPmAmounts((prev) => ({
-                          ...prev,
-                          TRANSFER: nextOn ? String(rem) : '',
-                        }));
-                      }}
-                      className={`w-full py-2.5 rounded-xl font-extrabold text-sm transition-colors shadow-sm ${
-                        pmEnabled.TRANSFER
-                          ? 'bg-emerald-700 text-white ring-2 ring-emerald-300'
-                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                      }`}
-                    >
-                      โอนเงิน / QR-CODE{pmEnabled.TRANSFER && pmAmounts.TRANSFER ? ` (${Number(pmAmounts.TRANSFER).toLocaleString()} บาท)` : ''}
-                    </button>
-
-                    {pmEnabled.TRANSFER && (
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-end gap-2">
-                          <span className="text-[11px] font-bold text-emerald-800">ยอดโอน / QR:</span>
-                          <div className="flex rounded-xl overflow-hidden border border-emerald-300 w-44">
+                            <span
+                              className={`w-10 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                                isOn ? 'bg-teal-600 justify-end' : 'bg-slate-300 justify-start'
+                              }`}
+                            >
+                              <span className="w-4 h-4 rounded-full bg-white shadow-sm" />
+                            </span>
+                          </button>
+                          <span className="w-28 font-bold text-slate-800 shrink-0">{row.label}</span>
+                          <div className="flex-1 flex rounded-xl overflow-hidden border border-slate-300">
                             <input
                               type="number"
                               min="0"
                               step="0.01"
-                              value={pmAmounts.TRANSFER}
+                              disabled={!isOn}
+                              value={isOn ? pmAmounts[row.key] : ''}
                               onChange={(e) =>
-                                setPmAmounts((prev) => ({ ...prev, TRANSFER: e.target.value }))
+                                setPmAmounts((prev) => ({ ...prev, [row.key]: e.target.value }))
                               }
-                              className="w-full px-3 py-1.5 font-mono font-bold text-right text-slate-900 focus:outline-none"
+                              placeholder={isOn ? '0' : ''}
+                              className="w-full px-3 py-2 font-mono font-bold text-right text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none"
                             />
-                            <span className="px-2.5 py-1.5 bg-emerald-50 border-l border-emerald-300 text-emerald-700 font-semibold">
+                            <span className="px-3 py-2 bg-slate-100 border-l border-slate-300 text-slate-600 font-semibold flex items-center">
                               บาท
                             </span>
                           </div>
                         </div>
 
-                        {/* PromptPay QR Card */}
-                        {Number(pmAmounts.TRANSFER || 0) > 0 && (
+                        {/* Show PromptPay QR Card automatically when TRANSFER is ON and amount > 0 */}
+                        {row.key === 'TRANSFER' && isOn && Number(pmAmounts.TRANSFER || 0) > 0 && (
                           <div className="p-3.5 rounded-2xl bg-gradient-to-br from-sky-900 to-teal-900 text-white flex items-center justify-between gap-3 shadow-md">
                             <div className="space-y-1 text-[11px] min-w-0">
                               <div className="inline-block px-2 py-0.5 rounded bg-white/15 text-[9px] font-extrabold tracking-wider">
@@ -1615,8 +1577,8 @@ function BillingContent() {
                           </div>
                         )}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })}
 
                   {/* Summary Totals */}
                   {(() => {
@@ -1665,24 +1627,16 @@ function BillingContent() {
                     );
                   })()}
 
-                  {/* Footer Action Buttons: บันทึกใบเสร็จ & พิมพ์ใบเสร็จ */}
+                  {/* Footer Action Button: บันทึก & พิมพ์ใบเสร็จ */}
                   <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                     <button
                       type="button"
                       disabled={payLoading || Math.abs(pmTotalEntered - payTargetAmount) > 0.01}
-                      onClick={() => submitPayMethods(false)}
-                      className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm disabled:opacity-40 transition-colors"
-                    >
-                      {payLoading ? 'กำลังบันทึก...' : 'บันทึกใบเสร็จ'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={payLoading || Math.abs(pmTotalEntered - payTargetAmount) > 0.01}
                       onClick={() => submitPayMethods(true)}
-                      className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm disabled:opacity-40 transition-colors flex items-center gap-1.5"
+                      className="w-full py-2.5 px-5 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white text-xs font-extrabold shadow-md disabled:opacity-40 transition-all flex items-center justify-center gap-2"
                     >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>พิมพ์ใบเสร็จ</span>
+                      <Printer className="w-4 h-4" />
+                      <span>{payLoading ? 'กำลังบันทึก...' : 'บันทึก & พิมพ์ใบเสร็จ'}</span>
                     </button>
                   </div>
                 </div>
