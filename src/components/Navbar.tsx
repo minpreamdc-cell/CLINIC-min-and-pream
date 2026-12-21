@@ -171,7 +171,8 @@ export default function Navbar() {
   const isInsideCatalogGroup =
     pathname.startsWith('/procedures') ||
     pathname.startsWith('/ortho') ||
-    pathname.startsWith('/lab-catalog');
+    pathname.startsWith('/lab-catalog') ||
+    pathname.startsWith('/inventory');
 
   const navItems = [
     { key: 'dashboard', label: 'แดชบอร์ด & รายรับจ่าย', href: '/dashboard', icon: LayoutDashboard },
@@ -182,7 +183,6 @@ export default function Navbar() {
     { key: 'billing', label: 'การเงิน & ใบเสร็จ', href: '/billing', icon: CreditCard },
     { key: 'lab-fees', label: 'จัดการค่าแลป', href: '/lab-fees', icon: FileSpreadsheet },
     { key: 'catalog_group', label: 'หมวดหมู่ / แพ็คเกจจัดฟัน', href: '/ortho', icon: Smile, isGroup: true },
-    { key: 'inventory', label: 'คลังเวชภัณฑ์', href: '/inventory', icon: Package },
     { key: 'operations', label: 'อบเครื่องมือ & ตารางหมอ', href: '/operations', icon: ShieldCheck },
     { key: 'reports', label: 'รายงาน & DF แพทย์', href: '/reports', icon: BarChart3 },
     { key: 'settings', label: 'ตั้งค่า', href: '/settings', icon: Settings },
@@ -192,6 +192,7 @@ export default function Navbar() {
     { key: 'procedures', label: 'เพิ่มรายการรักษา & ราคา', href: '/procedures', icon: Stethoscope },
     { key: 'ortho', label: 'เพิ่มรายการจัดฟัน', href: '/ortho', icon: Smile },
     { key: 'lab-catalog', label: 'เพิ่มรายการงานแลป', href: '/lab-catalog', icon: ListChecks },
+    { key: 'inventory', label: 'เพิ่มรายการคลังเวชภัณฑ์', href: '/inventory', icon: Package },
   ];
 
   const currentRole = currentUser?.role;
