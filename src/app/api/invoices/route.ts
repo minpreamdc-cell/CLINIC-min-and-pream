@@ -30,39 +30,45 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
 
-    const voidIds = invoices
-      .filter((inv: any) => inv.status === 'VOID' || inv.status === 'CANCELLED')
-      .map((inv: any) => inv.id);
-
-    const voidLogs = voidIds.length
-      ? await prisma.auditLog.findMany({
-          where: {
-            entityType: 'Invoice',
-            entityId: { in: voidIds },
-            action: { in: ['VOID_RECEIPT', 'CANCEL_UNPAID_INVOICE'] },
-          },
-          orderBy: { createdAt: 'desc' },
-        })
-      : [];
+    const voidIdSet = new Set(
+      invoices
+        .filter((inv: any) => inv.status === 'VOID' || inv.status === 'CANCELLED')
+        .map((inv: any) => String(inv.id))
+    );
 
     const voidMap = new Map<string, any>();
-    for (const log of voidLogs) {
-      if (log.entityId && !voidMap.has(log.entityId)) {
-        const details = String(log.details || '');
-        const reasonMatch = details.match(/เหตุผล:\s*([^|]+)/);
-        const approverMatch = details.match(/ผู้อนุมัติ \(ผู้จัดการ\):\s*(.+)$/);
-        voidMap.set(log.entityId, {
-          cancelledBy: log.userName || '-',
-          approvedBy: approverMatch ? approverMatch[1].trim() : null,
-          reason: reasonMatch ? reasonMatch[1].trim() : details,
-          cancelledAt: log.createdAt,
+    if (voidIdSet.size > 0) {
+      try {
+        const allLogs = await prisma.auditLog.findMany({
+          orderBy: { createdAt: 'desc' },
         });
+        for (const log of allLogs || []) {
+          const eid = log?.entityId ? String(log.entityId) : '';
+          if (!eid || !voidIdSet.has(eid) || voidMap.has(eid)) continue;
+          if (
+            log.action !== 'VOID_RECEIPT' &&
+            log.action !== 'CANCEL_UNPAID_INVOICE'
+          ) {
+            continue;
+          }
+          const details = String(log.details || '');
+          const reasonMatch = details.match(/เหตุผล:\s*([^|]+)/);
+          const approverMatch = details.match(/ผู้อนุมัติ \(ผู้จัดการ\):\s*(.+)$/);
+          voidMap.set(eid, {
+            cancelledBy: log.userName || '-',
+            approvedBy: approverMatch ? approverMatch[1].trim() : null,
+            reason: reasonMatch ? reasonMatch[1].trim() : details,
+            cancelledAt: log.createdAt,
+          });
+        }
+      } catch (logErr) {
+        console.error('Fetch void audit logs error:', logErr);
       }
     }
 
     const enriched = invoices.map((inv: any) => ({
       ...inv,
-      voidInfo: voidMap.get(inv.id) || null,
+      voidInfo: voidMap.get(String(inv.id)) || null,
     }));
 
     return NextResponse.json({ invoices: enriched });

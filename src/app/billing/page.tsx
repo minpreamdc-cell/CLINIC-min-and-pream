@@ -603,6 +603,8 @@ function BillingContent() {
             <option value="UNPAID">ยังไม่ชำระ</option>
             <option value="PARTIALLY_PAID">ค้างชำระบางส่วน</option>
             <option value="PAID">ชำระครบถ้วนแล้ว</option>
+            <option value="VOID">ยกเลิกใบเสร็จแล้ว</option>
+            <option value="CANCELLED">ยกเลิกค้างชำระแล้ว</option>
           </select>
         </div>
       </div>
@@ -693,24 +695,30 @@ function BillingContent() {
                           ? 'ค้างชำระบางส่วน'
                           : 'ยังไม่ชำระ'}
                       </span>
-                      {(inv.status === 'VOID' || inv.status === 'CANCELLED') && inv.voidInfo && (
-                        <div className="mt-1.5 text-left text-[10px] leading-snug bg-rose-50/80 border border-rose-200 rounded-lg px-2 py-1.5 text-rose-900 min-w-[170px] max-w-[230px] mx-auto whitespace-normal">
-                          <div>
-                            <span className="font-bold">ผู้ยกเลิก:</span> {inv.voidInfo.cancelledBy}
-                          </div>
-                          {inv.voidInfo.approvedBy && (
+                      {(inv.status === 'VOID' || inv.status === 'CANCELLED') && (
+                        inv.voidInfo ? (
+                          <div className="mt-1.5 text-left text-[10px] leading-snug bg-rose-50/80 border border-rose-200 rounded-lg px-2 py-1.5 text-rose-900 min-w-[175px] max-w-[240px] mx-auto whitespace-normal">
                             <div>
-                              <span className="font-bold">อนุมัติโดย:</span> {inv.voidInfo.approvedBy}
+                              <span className="font-bold">ผู้ยกเลิก:</span> {inv.voidInfo.cancelledBy}
                             </div>
-                          )}
-                          <div>
-                            <span className="font-bold">เวลา:</span>{' '}
-                            {formatThaiDateTime(inv.voidInfo.cancelledAt)}
+                            {inv.voidInfo.approvedBy && (
+                              <div>
+                                <span className="font-bold">อนุมัติโดย:</span> {inv.voidInfo.approvedBy}
+                              </div>
+                            )}
+                            <div>
+                              <span className="font-bold">เวลา:</span>{' '}
+                              {formatThaiDateTime(inv.voidInfo.cancelledAt)}
+                            </div>
+                            <div>
+                              <span className="font-bold">เหตุผล:</span> {inv.voidInfo.reason}
+                            </div>
                           </div>
-                          <div>
-                            <span className="font-bold">เหตุผล:</span> {inv.voidInfo.reason}
+                        ) : (
+                          <div className="mt-1 text-[10px] text-slate-400">
+                            (ยังไม่มีบันทึกประวัติการยกเลิก)
                           </div>
-                        </div>
+                        )
                       )}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
