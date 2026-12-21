@@ -23,7 +23,7 @@ import {
   ExternalLink,
   X,
 } from 'lucide-react';
-import { formatThaiDate, formatCurrency, formatPatientFullName } from '@/lib/utils';
+import { formatThaiDate, formatThaiDateTime, formatCurrency, formatPatientFullName } from '@/lib/utils';
 import LineStatusBadge from '@/components/LineStatusBadge';
 import NextVisitModal from '@/components/NextVisitModal';
 import { canVoidBilling } from '@/lib/auth-types';
@@ -671,9 +671,9 @@ function BillingContent() {
                     <td className="px-4 py-3 text-right font-mono font-bold text-amber-700 whitespace-nowrap">
                       {formatCurrency(inv.balanceDue)}
                     </td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                    <td className="px-4 py-3 text-center">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
                           inv.status === 'VOID' || inv.status === 'CANCELLED'
                             ? 'bg-slate-200 text-slate-600 line-through'
                             : inv.status === 'PAID'
@@ -693,6 +693,25 @@ function BillingContent() {
                           ? 'ค้างชำระบางส่วน'
                           : 'ยังไม่ชำระ'}
                       </span>
+                      {(inv.status === 'VOID' || inv.status === 'CANCELLED') && inv.voidInfo && (
+                        <div className="mt-1.5 text-left text-[10px] leading-snug bg-rose-50/80 border border-rose-200 rounded-lg px-2 py-1.5 text-rose-900 min-w-[170px] max-w-[230px] mx-auto whitespace-normal">
+                          <div>
+                            <span className="font-bold">ผู้ยกเลิก:</span> {inv.voidInfo.cancelledBy}
+                          </div>
+                          {inv.voidInfo.approvedBy && (
+                            <div>
+                              <span className="font-bold">อนุมัติโดย:</span> {inv.voidInfo.approvedBy}
+                            </div>
+                          )}
+                          <div>
+                            <span className="font-bold">เวลา:</span>{' '}
+                            {formatThaiDateTime(inv.voidInfo.cancelledAt)}
+                          </div>
+                          <div>
+                            <span className="font-bold">เหตุผล:</span> {inv.voidInfo.reason}
+                          </div>
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                       {inv.status !== 'PAID' && inv.status !== 'VOID' && inv.status !== 'CANCELLED' && (

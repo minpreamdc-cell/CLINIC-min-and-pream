@@ -30,7 +30,42 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
 
-    return NextResponse.json({ invoices });
+    const voidIds = invoices
+      .filter((inv: any) => inv.status === 'VOID' || inv.status === 'CANCELLED')
+      .map((inv: any) => inv.id);
+
+    const voidLogs = voidIds.length
+      ? await prisma.auditLog.findMany({
+          where: {
+            entityType: 'Invoice',
+            entityId: { in: voidIds },
+            action: { in: ['VOID_RECEIPT', 'CANCEL_UNPAID_INVOICE'] },
+          },
+          orderBy: { createdAt: 'desc' },
+        })
+      : [];
+
+    const voidMap = new Map<string, any>();
+    for (const log of voidLogs) {
+      if (log.entityId && !voidMap.has(log.entityId)) {
+        const details = String(log.details || '');
+        const reasonMatch = details.match(/เหตุผล:\s*([^|]+)/);
+        const approverMatch = details.match(/ผู้อนุมัติ \(ผู้จัดการ\):\s*(.+)$/);
+        voidMap.set(log.entityId, {
+          cancelledBy: log.userName || '-',
+          approvedBy: approverMatch ? approverMatch[1].trim() : null,
+          reason: reasonMatch ? reasonMatch[1].trim() : details,
+          cancelledAt: log.createdAt,
+        });
+      }
+    }
+
+    const enriched = invoices.map((inv: any) => ({
+      ...inv,
+      voidInfo: voidMap.get(inv.id) || null,
+    }));
+
+    return NextResponse.json({ invoices: enriched });
   } catch (error) {
     return NextResponse.json({ error: 'Failed to fetch invoices' }, { status: 500 });
   }
