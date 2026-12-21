@@ -784,12 +784,40 @@ export default function CounterTreatmentModal({
                             </div>
                           </div>
                           <div>
-                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                              คงเหลือ:
-                            </label>
-                            <div className="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 font-mono font-bold text-slate-900">
-                              {Number(activePkg.balanceDue || 0).toLocaleString()}
-                            </div>
+                            {(() => {
+                              const todayOrthoTotal = treatmentItems
+                                .filter((item: any) => item.procedureCode === 'D70')
+                                .reduce(
+                                  (sum: number, item: any) =>
+                                    sum + Number(item.totalPrice ?? item.unitPrice ?? 0),
+                                  0
+                                );
+                              const liveRemaining = Math.max(
+                                0,
+                                Number(activePkg.balanceDue || 0) - todayOrthoTotal
+                              );
+                              return (
+                                <>
+                                  <label className="flex items-center justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                                    <span>คงเหลือ:</span>
+                                    {todayOrthoTotal > 0 && (
+                                      <span className="text-[10px] font-bold text-teal-700">
+                                        (หักวันนี้ -{todayOrthoTotal.toLocaleString()} ฿)
+                                      </span>
+                                    )}
+                                  </label>
+                                  <div
+                                    className={`px-3 py-2 rounded-xl border font-mono font-bold ${
+                                      todayOrthoTotal > 0
+                                        ? 'bg-teal-50 border-teal-300 text-teal-900'
+                                        : 'bg-slate-100 border-slate-200 text-slate-900'
+                                    }`}
+                                  >
+                                    {liveRemaining.toLocaleString()}
+                                  </div>
+                                </>
+                              );
+                            })()}
                           </div>
                         </div>
 
@@ -824,78 +852,140 @@ export default function CounterTreatmentModal({
                         </div>
 
                         {/* Today's Ortho Treatment Item */}
-                        <div className="pt-2 border-t border-slate-100 space-y-2.5">
-                          <div className="grid grid-cols-12 gap-2.5 items-end">
-                            <div className="col-span-7">
-                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                                การรักษาจัดฟันวันนี้
-                              </label>
-                              <select
-                                value={currentItemName}
-                                onChange={(e) => {
-                                  const name = e.target.value;
-                                  setSelectedOrthoItemName(name);
-                                  const found = masterItems.find((i) => i.nameTh === name);
-                                  if (found) setOrthoChargeAmount(String(found.price));
-                                }}
-                                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-xs"
-                              >
-                                {masterItems.map((it, idx) => (
-                                  <option key={idx} value={it.nameTh}>
-                                    {it.nameTh} ({Number(it.price || 0).toLocaleString()} บาท)
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                            <div className="col-span-5">
-                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                                ชำระ
-                              </label>
-                              <div className="flex rounded-xl overflow-hidden border border-slate-300 bg-white">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  value={effectiveCharge}
-                                  onChange={(e) => setOrthoChargeAmount(e.target.value)}
-                                  className="w-full px-3 py-2 font-mono font-bold text-slate-900 focus:outline-none"
-                                />
-                                <span className="px-3 py-2 bg-slate-100 border-l border-slate-300 text-slate-600 font-semibold flex items-center">
-                                  บาท
-                                </span>
-                              </div>
-                            </div>
-                          </div>
+                        {(() => {
+                          const usedItemNames = new Set(
+                            masterItems
+                              .filter((it) =>
+                                treatmentItems.some(
+                                  (ti: any) =>
+                                    ti.procedureCode === 'D70' &&
+                                    String(ti.procedureName || '').startsWith(it.nameTh)
+                                )
+                              )
+                              .map((it) => it.nameTh)
+                          );
+                          const availableItems = masterItems.filter(
+                            (it) => !usedItemNames.has(it.nameTh)
+                          );
+                          const resolvedSelected =
+                            selectedOrthoItemName && !usedItemNames.has(selectedOrthoItemName)
+                              ? selectedOrthoItemName
+                              : availableItems[0]?.nameTh || '';
+                          const resolvedItemObj = masterItems.find(
+                            (it) => it.nameTh === resolvedSelected
+                          );
+                          const resolvedCharge =
+                            orthoChargeAmount !== '' &&
+                            selectedOrthoItemName === resolvedSelected
+                              ? orthoChargeAmount
+                              : String(resolvedItemObj?.price ?? 0);
+                          const allSelected = availableItems.length === 0;
 
-                          <textarea
-                            rows={2}
-                            value={orthoNotes}
-                            onChange={(e) => setOrthoNotes(e.target.value)}
-                            placeholder="พิมพ์ข้อมูลเพิ่มเติม เช่น ขนาดลวด, ขั้นตอนที่ทำอยู่..."
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
-                          />
+                          return (
+                            <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                              {allSelected ? (
+                                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold text-center">
+                                  ✓ เลือกรายการในแพ็กเกจครบทั้งหมดแล้ว
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="grid grid-cols-12 gap-2.5 items-end">
+                                    <div className="col-span-7">
+                                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                                        การรักษาจัดฟันวันนี้
+                                      </label>
+                                      <select
+                                        value={resolvedSelected}
+                                        onChange={(e) => {
+                                          const name = e.target.value;
+                                          setSelectedOrthoItemName(name);
+                                          const found = masterItems.find((i) => i.nameTh === name);
+                                          if (found) setOrthoChargeAmount(String(found.price));
+                                        }}
+                                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-xs"
+                                      >
+                                        {masterItems.map((it, idx) => {
+                                          const isUsed = usedItemNames.has(it.nameTh);
+                                          return (
+                                            <option
+                                              key={idx}
+                                              value={it.nameTh}
+                                              disabled={isUsed}
+                                            >
+                                              {it.nameTh} ({Number(it.price || 0).toLocaleString()} บาท)
+                                              {isUsed ? ' — เลือกแล้ว ✓' : ''}
+                                            </option>
+                                          );
+                                        })}
+                                      </select>
+                                    </div>
+                                    <div className="col-span-5">
+                                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                                        ชำระ
+                                      </label>
+                                      <div className="flex rounded-xl overflow-hidden border border-slate-300 bg-white">
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          value={resolvedCharge}
+                                          onChange={(e) => {
+                                            setSelectedOrthoItemName(resolvedSelected);
+                                            setOrthoChargeAmount(e.target.value);
+                                          }}
+                                          className="w-full px-3 py-2 font-mono font-bold text-slate-900 focus:outline-none"
+                                        />
+                                        <span className="px-3 py-2 bg-slate-100 border-l border-slate-300 text-slate-600 font-semibold flex items-center">
+                                          บาท
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
 
-                          <div className="flex justify-end">
-                            <button
-                              type="button"
-                              disabled={procLoading || !currentItemName}
-                              onClick={async () => {
-                                const selectedDoc = doctors.find((d: any) => d.id === selectedDoctorId);
-                                const docLabel = selectedDoc?.nickname || selectedDoc?.fullName || '';
-                                const noteSuffix = orthoNotes.trim() ? ` (${orthoNotes.trim()})` : '';
-                                const docSuffix = docLabel ? ` - ${docLabel}` : '';
-                                await handleAddProcedure(
-                                  'D70',
-                                  `${currentItemName}${noteSuffix}${docSuffix}`,
-                                  Number(effectiveCharge || 0)
-                                );
-                                setOrthoNotes('');
-                              }}
-                              className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
-                            >
-                              เพิ่มรายการจัดฟัน &raquo;
-                            </button>
-                          </div>
-                        </div>
+                                  <textarea
+                                    rows={2}
+                                    value={orthoNotes}
+                                    onChange={(e) => setOrthoNotes(e.target.value)}
+                                    placeholder="พิมพ์ข้อมูลเพิ่มเติม เช่น ขนาดลวด, ขั้นตอนที่ทำอยู่..."
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
+                                  />
+
+                                  <div className="flex justify-end">
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        procLoading ||
+                                        !resolvedSelected ||
+                                        usedItemNames.has(resolvedSelected)
+                                      }
+                                      onClick={async () => {
+                                        const selectedDoc = doctors.find(
+                                          (d: any) => d.id === selectedDoctorId
+                                        );
+                                        const docLabel =
+                                          selectedDoc?.nickname || selectedDoc?.fullName || '';
+                                        const noteSuffix = orthoNotes.trim()
+                                          ? ` (${orthoNotes.trim()})`
+                                          : '';
+                                        const docSuffix = docLabel ? ` - ${docLabel}` : '';
+                                        await handleAddProcedure(
+                                          'D70',
+                                          `${resolvedSelected}${noteSuffix}${docSuffix}`,
+                                          Number(resolvedCharge || 0)
+                                        );
+                                        setOrthoNotes('');
+                                        setSelectedOrthoItemName('');
+                                        setOrthoChargeAmount('');
+                                      }}
+                                      className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
+                                    >
+                                      เพิ่มรายการจัดฟัน &raquo;
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
                     ) : (
                       /* State A: No Active Package Yet (matches Screenshot 2) */
