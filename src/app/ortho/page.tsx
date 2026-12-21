@@ -679,50 +679,6 @@ export default function OrthodonticsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">เงินดาวน์/ติดเครื่องมือ (บาท) *</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={pkgDown}
-                    onChange={(e) => setPkgDown(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">จำนวนงวดผ่อน *</label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={pkgCount}
-                    onChange={(e) => setPkgCount(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">ผ่อนงวดละ (บาท) *</label>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    value={pkgInstallment}
-                    onChange={(e) => setPkgInstallment(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
-                  />
-                </div>
-              </div>
-              <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-[11px] text-purple-800">
-                ยอดรวมเงินดาวน์ + งวดผ่อน:{' '}
-                <strong className="font-mono">
-                  {formatCurrency(
-                    Number(pkgDown || 0) + Number(pkgCount || 0) * Number(pkgInstallment || 0)
-                  )}
-                </strong>
-              </div>
-
               {/* DF Settings */}
               <div className="pt-2 border-t border-slate-100 space-y-2.5">
                 <div className="flex items-center gap-2">
