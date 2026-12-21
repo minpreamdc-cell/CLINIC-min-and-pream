@@ -73,6 +73,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, log });
     }
 
+    // 1.5 Cancel active patient package
+    if (action === 'CANCEL_PACKAGE') {
+      if (!patientOrthoPackageId) {
+        return NextResponse.json({ error: 'patientOrthoPackageId is required' }, { status: 400 });
+      }
+      const cancelled = await prisma.patientOrthoPackage.update({
+        where: { id: patientOrthoPackageId },
+        data: { status: 'CANCELLED' },
+      });
+      return NextResponse.json({ success: true, patientPackage: cancelled });
+    }
+
     // 2. Assign package to patient (from template or custom package)
     if (!patientId) {
       return NextResponse.json({ error: 'patientId is required' }, { status: 400 });

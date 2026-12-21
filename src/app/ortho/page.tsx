@@ -151,7 +151,7 @@ export default function OrthodonticsPage() {
         downPayment: pkgPaymentType === 'ONE_TIME' ? finalTotal : Number(pkgDown || 0),
         installmentCount: pkgPaymentType === 'ONE_TIME' ? 1 : Math.max(1, Number(pkgCount || 1)),
         installmentAmount: pkgPaymentType === 'ONE_TIME' ? 0 : Number(pkgInstallment || 0),
-        paymentType: pkgPaymentType,
+        paymentType: 'INSTALLMENT',
         items: cleanItems,
         defaultDfPercent: Number(pkgDfPercent || 0),
         doctorDfOverrides,
@@ -565,35 +565,6 @@ export default function OrthodonticsPage() {
                 />
               </div>
 
-              {/* Payment Mode Toggle: จ่ายทีเดียว / จ่ายผ่อน */}
-              <div className="space-y-1.5">
-                <label className="block font-bold text-slate-700">รูปแบบการชำระเงิน *</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPkgPaymentType('ONE_TIME')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all ${
-                      pkgPaymentType === 'ONE_TIME'
-                        ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
-                        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    จ่ายทีเดียว (ชำระเต็มจำนวน)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPkgPaymentType('INSTALLMENT')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all ${
-                      pkgPaymentType === 'INSTALLMENT'
-                        ? 'bg-purple-600 border-purple-600 text-white shadow-sm'
-                        : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    จ่ายผ่อน (แบ่งชำระรายงวด)
-                  </button>
-                </div>
-              </div>
-
               {/* Ortho Line Items Table */}
               <div className="rounded-xl border border-slate-200 overflow-hidden">
                 <div className="bg-slate-100 px-3 py-2 grid grid-cols-12 gap-2 text-[11px] font-bold text-slate-700 border-b border-slate-200">
@@ -708,64 +679,49 @@ export default function OrthodonticsPage() {
                 </div>
               </div>
 
-              {pkgPaymentType === 'INSTALLMENT' ? (
-                <>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">เงินดาวน์/ติดเครื่องมือ (บาท) *</label>
-                      <input
-                        type="number"
-                        required
-                        min="0"
-                        value={pkgDown}
-                        onChange={(e) => setPkgDown(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">จำนวนงวดผ่อน *</label>
-                      <input
-                        type="number"
-                        required
-                        min="1"
-                        value={pkgCount}
-                        onChange={(e) => setPkgCount(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">ผ่อนงวดละ (บาท) *</label>
-                      <input
-                        type="number"
-                        required
-                        min="0"
-                        value={pkgInstallment}
-                        onChange={(e) => setPkgInstallment(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
-                      />
-                    </div>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-[11px] text-purple-800">
-                    ยอดรวมเงินดาวน์ + งวดผ่อน:{' '}
-                    <strong className="font-mono">
-                      {formatCurrency(
-                        Number(pkgDown || 0) + Number(pkgCount || 0) * Number(pkgInstallment || 0)
-                      )}
-                    </strong>
-                  </div>
-                </>
-              ) : (
-                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 font-semibold">
-                  ✓ ชำระทีเดียวเต็มจำนวน:{' '}
-                  <strong className="font-mono">
-                    {formatCurrency(
-                      pkgItems.length > 0
-                        ? pkgItems.reduce((acc, row) => acc + (Number(row.price) || 0), 0)
-                        : Number(pkgTotal || 0)
-                    )}
-                  </strong>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">เงินดาวน์/ติดเครื่องมือ (บาท) *</label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={pkgDown}
+                    onChange={(e) => setPkgDown(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
+                  />
                 </div>
-              )}
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">จำนวนงวดผ่อน *</label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    value={pkgCount}
+                    onChange={(e) => setPkgCount(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">ผ่อนงวดละ (บาท) *</label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={pkgInstallment}
+                    onChange={(e) => setPkgInstallment(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono"
+                  />
+                </div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-[11px] text-purple-800">
+                ยอดรวมเงินดาวน์ + งวดผ่อน:{' '}
+                <strong className="font-mono">
+                  {formatCurrency(
+                    Number(pkgDown || 0) + Number(pkgCount || 0) * Number(pkgInstallment || 0)
+                  )}
+                </strong>
+              </div>
 
               {/* DF Settings */}
               <div className="pt-2 border-t border-slate-100 space-y-2.5">

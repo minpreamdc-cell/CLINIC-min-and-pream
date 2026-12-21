@@ -92,6 +92,13 @@ export default function CounterTreatmentModal({
   const [orthoInstallmentCount, setOrthoInstallmentCount] = useState('24');
   const [orthoPaymentType, setOrthoPaymentType] = useState<'INSTALLMENT' | 'ONE_TIME'>('INSTALLMENT');
   const [showOrthoPkgDetail, setShowOrthoPkgDetail] = useState(false);
+  const [showCustomOrthoForm, setShowCustomOrthoForm] = useState(false);
+  const [customOrthoName, setCustomOrthoName] = useState('');
+  const [customOrthoDown, setCustomOrthoDown] = useState('5000');
+  const [customOrthoCount, setCustomOrthoCount] = useState('24');
+  const [customOrthoInstallment, setCustomOrthoInstallment] = useState('1500');
+  const [selectedOrthoItemName, setSelectedOrthoItemName] = useState('');
+  const [orthoChargeAmount, setOrthoChargeAmount] = useState('');
   const [orthoNotes, setOrthoNotes] = useState('');
   const [orthoLoading, setOrthoLoading] = useState(false);
 
@@ -631,252 +638,445 @@ export default function CounterTreatmentModal({
                   <ChevronDown className="w-4 h-4 text-slate-400" />
                 )}
               </button>
-              {openSection === 'ORTHO' && (
-                <div className="p-4 space-y-3 text-xs">
-                  {patientOrthoPackages
-                    .filter((p) => p.status === 'ACTIVE')
-                    .map((pkg) => (
-                      <div
-                        key={pkg.id}
-                        className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex items-center justify-between gap-2"
-                      >
-                        <div>
-                          <div className="font-extrabold text-teal-950">{pkg.packageName}</div>
-                          <div className="text-[11px] text-teal-800">
-                            คงเหลือ {formatCurrency(pkg.balanceDue)}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={procLoading}
-                          onClick={() =>
-                            handleAddProcedure(
-                              'D70',
-                              `ค่างวดจัดฟัน (${pkg.packageName})`,
-                              Number(orthoInstallmentAmt || 1500)
-                            )
-                          }
-                          className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shrink-0"
-                        >
-                          + คิดค่างวด
-                        </button>
-                      </div>
-                    ))}
+              {openSection === 'ORTHO' && (() => {
+                const activePkg = patientOrthoPackages.find((p) => p.status === 'ACTIVE');
+                const matchedMaster = activePkg
+                  ? orthoPackages.find((p) => p.id === activePkg.orthoPackageId || p.name === activePkg.packageName)
+                  : orthoPackages.find((p) => p.id === selectedOrthoPkgId);
+                const docDf =
+                  matchedMaster &&
+                  selectedDoctorId &&
+                  matchedMaster.doctorDfOverrides &&
+                  matchedMaster.doctorDfOverrides[selectedDoctorId] !== undefined
+                    ? matchedMaster.doctorDfOverrides[selectedDoctorId]
+                    : matchedMaster?.defaultDfPercent ?? 50;
+                const isCustomDf =
+                  matchedMaster &&
+                  selectedDoctorId &&
+                  matchedMaster.doctorDfOverrides &&
+                  matchedMaster.doctorDfOverrides[selectedDoctorId] !== undefined;
 
-                  <div className="space-y-3">
-                    {/* Package Selector + Detail Toggle */}
-                    <div className="space-y-1.5">
+                const reloadPatientPackages = async () => {
+                  if (!patient?.id) return;
+                  const r = await fetch(`/api/ortho/patient-packages?patientId=${patient.id}`, {
+                    cache: 'no-store',
+                  });
+                  if (r.ok) {
+                    const d = await r.json();
+                    if (d?.patientPackages) setPatientOrthoPackages(d.patientPackages);
+                  }
+                };
+
+                // Build today's ortho treatment dropdown options from package items + defaults
+                const masterItems: Array<{ nameTh: string; nameEn?: string; price: number }> =
+                  Array.isArray(matchedMaster?.items) && matchedMaster.items.length > 0
+                    ? matchedMaster.items
+                    : [
+                        { nameTh: 'ติดเครื่องมือบน', price: 2000 },
+                        { nameTh: 'ติดเครื่องมือล่าง', price: 2000 },
+                        {
+                          nameTh: 'ปรับเครื่องมือจัดฟันรายเดือน',
+                          price: Number(activePkg?.installmentAmount || matchedMaster?.installmentAmount || 1500),
+                        },
+                        { nameTh: 'รีเทนเนอร์', price: 2000 },
+                      ];
+
+                const currentItemName = selectedOrthoItemName || masterItems[0]?.nameTh || '';
+                const matchedItemObj = masterItems.find((i) => i.nameTh === currentItemName) || masterItems[0];
+                const effectiveCharge =
+                  orthoChargeAmount !== ''
+                    ? orthoChargeAmount
+                    : String(matchedItemObj?.price ?? 0);
+
+                return (
+                  <div className="p-4 space-y-3 text-xs">
+                    {/* 1. Doctor Selector at the TOP */}
+                    <div className="space-y-1 pb-2.5 border-b border-slate-100">
                       <div className="flex items-center justify-between">
-                        <label className="text-[11px] font-bold text-slate-700">เลือกแพ็คเกจจัดฟัน</label>
-                        <button
-                          type="button"
-                          onClick={() => setShowOrthoPkgDetail((prev) => !prev)}
-                          className="text-[11px] font-bold text-teal-700 hover:text-teal-900 underline underline-offset-2"
-                        >
-                          {showOrthoPkgDetail ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียดแพ็คเกจ'}
-                        </button>
+                        <label className="text-[11px] font-bold text-slate-700">แพทย์:</label>
+                        <span className="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">
+                          DF แพทย์ท่านนี้: {docDf}%{isCustomDf ? ' (เฉพาะท่าน)' : ''}
+                        </span>
                       </div>
                       <select
-                        value={selectedOrthoPkgId}
-                        onChange={(e) => {
-                          setSelectedOrthoPkgId(e.target.value);
-                          const f = orthoPackages.find((p) => p.id === e.target.value);
-                          if (f) {
-                            setOrthoPrice(String(f.totalAmount));
-                            setOrthoDownPayment(String(f.downPayment));
-                            setOrthoInstallmentAmt(String(f.installmentAmount));
-                            setOrthoInstallmentCount(String(f.installmentCount || 24));
-                            setOrthoPaymentType(
-                              f.paymentType === 'ONE_TIME' ? 'ONE_TIME' : 'INSTALLMENT'
-                            );
-                          }
-                        }}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+                        value={selectedDoctorId}
+                        onChange={(e) => setSelectedDoctorId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 font-semibold text-xs"
                       >
-                        {orthoPackages.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} ({Number(p.totalAmount).toLocaleString()} บาท
-                            {p.paymentType === 'ONE_TIME' ? ' • จ่ายทีเดียว' : ' • ผ่อนได้'})
+                        {doctors.map((d: any) => (
+                          <option key={d.id} value={d.id}>
+                            {d.fullName} {d.nickname ? `(${d.nickname})` : ''}
                           </option>
                         ))}
                       </select>
                     </div>
 
                     {/* Expandable Package Details Panel */}
-                    {showOrthoPkgDetail && (() => {
-                      const selPkg = orthoPackages.find((p) => p.id === selectedOrthoPkgId);
-                      if (!selPkg) return null;
-                      const selDocDf =
-                        selectedDoctorId &&
-                        selPkg.doctorDfOverrides &&
-                        selPkg.doctorDfOverrides[selectedDoctorId] !== undefined
-                          ? selPkg.doctorDfOverrides[selectedDoctorId]
-                          : selPkg.defaultDfPercent ?? 50;
-                      const isCustomDf =
-                        selectedDoctorId &&
-                        selPkg.doctorDfOverrides &&
-                        selPkg.doctorDfOverrides[selectedDoctorId] !== undefined;
-                      return (
-                        <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 space-y-2 text-[11px]">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <div className="font-extrabold text-teal-950">{selPkg.name}</div>
-                              <div className="text-slate-600">
-                                {selPkg.description || 'แพ็กเกจจัดฟันมาตรฐานคลินิก'}
-                              </div>
+                    {showOrthoPkgDetail && matchedMaster && (
+                      <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 space-y-2 text-[11px]">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-extrabold text-teal-950">{matchedMaster.name}</div>
+                            <div className="text-slate-600">
+                              {matchedMaster.description || 'แพ็กเกจจัดฟันมาตรฐานคลินิก'}
                             </div>
-                            <span className="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 font-bold shrink-0">
-                              DF {selDocDf}%{isCustomDf ? ' (เฉพาะท่าน)' : ''}
-                            </span>
                           </div>
+                          <span className="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-teal-800 font-bold shrink-0">
+                            DF {docDf}%{isCustomDf ? ' (เฉพาะท่าน)' : ''}
+                          </span>
+                        </div>
+                        {Array.isArray(matchedMaster.items) && matchedMaster.items.length > 0 && (
+                          <div className="rounded-lg bg-white border border-teal-100 divide-y divide-slate-100">
+                            {matchedMaster.items.map((it: any, idx: number) => (
+                              <div
+                                key={idx}
+                                className="px-2.5 py-1.5 flex items-center justify-between gap-2"
+                              >
+                                <span className="text-slate-700 font-medium">
+                                  {idx + 1}. {it.nameTh}
+                                  {it.nameEn ? <span className="text-slate-400"> ({it.nameEn})</span> : null}
+                                </span>
+                                <span className="font-mono font-bold text-slate-900 shrink-0">
+                                  {Number(it.price || 0).toLocaleString()} ฿
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-teal-900 font-semibold">
+                          <span>ราคารวมมาตรฐาน: {formatCurrency(matchedMaster.totalAmount)}</span>
+                          <span>
+                            {matchedMaster.paymentType === 'ONE_TIME'
+                              ? 'ชำระทีเดียวเต็มจำนวน'
+                              : `ดาวน์ ${formatCurrency(matchedMaster.downPayment)} • ${matchedMaster.installmentCount} งวด x ${formatCurrency(matchedMaster.installmentAmount)}`}
+                          </span>
+                        </div>
+                      </div>
+                    )}
 
-                          {Array.isArray(selPkg.items) && selPkg.items.length > 0 && (
-                            <div className="rounded-lg bg-white border border-teal-100 divide-y divide-slate-100">
-                              {selPkg.items.map((it: any, idx: number) => (
-                                <div
-                                  key={idx}
-                                  className="px-2.5 py-1.5 flex items-center justify-between gap-2"
-                                >
-                                  <span className="text-slate-700 font-medium">
-                                    {idx + 1}. {it.nameTh}
-                                    {it.nameEn ? (
-                                      <span className="text-slate-400"> ({it.nameEn})</span>
-                                    ) : null}
-                                  </span>
-                                  <span className="font-mono font-bold text-slate-900 shrink-0">
-                                    {Number(it.price || 0).toLocaleString()} ฿
-                                  </span>
-                                </div>
-                              ))}
+                    {/* State B: Active Package (matches Screenshot 3) */}
+                    {activePkg ? (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-12 gap-2 items-center">
+                          <label className="col-span-3 text-[11px] font-bold text-slate-700">
+                            แพ็กเกจปัจจุบัน:
+                          </label>
+                          <div className="col-span-6 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 font-bold text-slate-800 truncate">
+                            {activePkg.packageName}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowOrthoPkgDetail((prev) => !prev)}
+                            className="col-span-3 py-2 px-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center justify-center gap-1 transition-colors"
+                          >
+                            <span>ℹ</span>
+                            <span>แพ็กเกจ</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              ราคาแพ็กเกจ:
+                            </label>
+                            <div className="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 font-mono font-bold text-slate-900">
+                              {Number(activePkg.totalAmount || 0).toLocaleString()}
                             </div>
-                          )}
-
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-teal-900 font-semibold">
-                            <span>
-                              ราคารวมมาตรฐาน: {formatCurrency(selPkg.totalAmount)}
-                            </span>
-                            <span>
-                              {selPkg.paymentType === 'ONE_TIME'
-                                ? 'รูปแบบตั้งต้น: จ่ายทีเดียว'
-                                : `รูปแบบตั้งต้น: ดาวน์ ${formatCurrency(selPkg.downPayment)} • ${selPkg.installmentCount} งวด x ${formatCurrency(selPkg.installmentAmount)}`}
-                            </span>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              คงเหลือ:
+                            </label>
+                            <div className="px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 font-mono font-bold text-slate-900">
+                              {Number(activePkg.balanceDue || 0).toLocaleString()}
+                            </div>
                           </div>
                         </div>
-                      );
-                    })()}
 
-                    {/* Doctor selector inside Ortho section */}
-                    {(() => {
-                      const selPkg = orthoPackages.find((p) => p.id === selectedOrthoPkgId);
-                      const docDf =
-                        selPkg &&
-                        selectedDoctorId &&
-                        selPkg.doctorDfOverrides &&
-                        selPkg.doctorDfOverrides[selectedDoctorId] !== undefined
-                          ? selPkg.doctorDfOverrides[selectedDoctorId]
-                          : selPkg?.defaultDfPercent ?? 50;
-                      const isCustomDf =
-                        selPkg &&
-                        selectedDoctorId &&
-                        selPkg.doctorDfOverrides &&
-                        selPkg.doctorDfOverrides[selectedDoctorId] !== undefined;
-                      return (
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-bold text-slate-700">
-                              ทันตแพทย์ผู้รักษา (จัดฟัน)
-                            </label>
-                            <span className="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">
-                              DF แพทย์ท่านนี้: {docDf}%{isCustomDf ? ' (เฉพาะท่าน)' : ''}
-                            </span>
-                          </div>
-                          <select
-                            value={selectedDoctorId}
-                            onChange={(e) => setSelectedDoctorId(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-xs"
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            disabled={orthoLoading}
+                            onClick={async () => {
+                              if (!confirm(`ต้องการยกเลิกแพ็กเกจ "${activePkg.packageName}" ของคนไข้รายนี้ใช่หรือไม่?`)) return;
+                              setOrthoLoading(true);
+                              try {
+                                const res = await fetch('/api/ortho/patient-packages', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    action: 'CANCEL_PACKAGE',
+                                    patientOrthoPackageId: activePkg.id,
+                                  }),
+                                });
+                                if (res.ok) {
+                                  await reloadPatientPackages();
+                                  await onRefresh();
+                                }
+                              } finally {
+                                setOrthoLoading(false);
+                              }
+                            }}
+                            className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors"
                           >
-                            {doctors.map((d: any) => (
-                              <option key={d.id} value={d.id}>
-                                {d.fullName} {d.nickname ? `(${d.nickname})` : ''}
+                            ยกเลิกแพ็กเกจ
+                          </button>
+                        </div>
+
+                        {/* Today's Ortho Treatment Item */}
+                        <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                          <div className="grid grid-cols-12 gap-2.5 items-end">
+                            <div className="col-span-7">
+                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                                การรักษาจัดฟันวันนี้
+                              </label>
+                              <select
+                                value={currentItemName}
+                                onChange={(e) => {
+                                  const name = e.target.value;
+                                  setSelectedOrthoItemName(name);
+                                  const found = masterItems.find((i) => i.nameTh === name);
+                                  if (found) setOrthoChargeAmount(String(found.price));
+                                }}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-xs"
+                              >
+                                {masterItems.map((it, idx) => (
+                                  <option key={idx} value={it.nameTh}>
+                                    {it.nameTh} ({Number(it.price || 0).toLocaleString()} บาท)
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="col-span-5">
+                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                                ชำระ
+                              </label>
+                              <div className="flex rounded-xl overflow-hidden border border-slate-300 bg-white">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={effectiveCharge}
+                                  onChange={(e) => setOrthoChargeAmount(e.target.value)}
+                                  className="w-full px-3 py-2 font-mono font-bold text-slate-900 focus:outline-none"
+                                />
+                                <span className="px-3 py-2 bg-slate-100 border-l border-slate-300 text-slate-600 font-semibold flex items-center">
+                                  บาท
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <textarea
+                            rows={2}
+                            value={orthoNotes}
+                            onChange={(e) => setOrthoNotes(e.target.value)}
+                            placeholder="พิมพ์ข้อมูลเพิ่มเติม เช่น ขนาดลวด, ขั้นตอนที่ทำอยู่..."
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          />
+
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              disabled={procLoading || !currentItemName}
+                              onClick={async () => {
+                                const selectedDoc = doctors.find((d: any) => d.id === selectedDoctorId);
+                                const docLabel = selectedDoc?.nickname || selectedDoc?.fullName || '';
+                                const noteSuffix = orthoNotes.trim() ? ` (${orthoNotes.trim()})` : '';
+                                const docSuffix = docLabel ? ` - ${docLabel}` : '';
+                                await handleAddProcedure(
+                                  'D70',
+                                  `${currentItemName}${noteSuffix}${docSuffix}`,
+                                  Number(effectiveCharge || 0)
+                                );
+                                setOrthoNotes('');
+                              }}
+                              className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors"
+                            >
+                              เพิ่มรายการจัดฟัน &raquo;
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* State A: No Active Package Yet (matches Screenshot 2) */
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-12 gap-2 items-center">
+                          <label className="col-span-3 text-[11px] font-bold text-slate-700">
+                            แพ็กเกจจัดฟัน:
+                          </label>
+                          <select
+                            value={selectedOrthoPkgId}
+                            onChange={(e) => {
+                              setSelectedOrthoPkgId(e.target.value);
+                              const f = orthoPackages.find((p) => p.id === e.target.value);
+                              if (f) {
+                                setOrthoPrice(String(f.totalAmount));
+                                setOrthoDownPayment(String(f.downPayment));
+                                setOrthoInstallmentAmt(String(f.installmentAmount));
+                                setOrthoInstallmentCount(String(f.installmentCount || 24));
+                                setOrthoPaymentType(
+                                  f.paymentType === 'ONE_TIME' ? 'ONE_TIME' : 'INSTALLMENT'
+                                );
+                              }
+                            }}
+                            className="col-span-6 px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-xs"
+                          >
+                            {orthoPackages.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
                               </option>
                             ))}
                           </select>
+                          <button
+                            type="button"
+                            onClick={() => setShowOrthoPkgDetail((prev) => !prev)}
+                            className="col-span-3 py-2 px-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] flex items-center justify-center gap-1 transition-colors"
+                          >
+                            <span>ℹ</span>
+                            <span>แพ็กเกจ</span>
+                          </button>
                         </div>
-                      );
-                    })()}
 
-                    <input
-                      type="text"
-                      value={orthoNotes}
-                      onChange={(e) => setOrthoNotes(e.target.value)}
-                      placeholder="โน้ตแพ็กเกจจัดฟัน (เช่น ติดเครื่องมือบนก่อน, แบ่งจ่ายดาวน์)..."
-                      className="w-full px-3 py-1.5 rounded-xl border border-slate-300"
-                    />
-                    <button
-                      type="button"
-                      disabled={orthoLoading || !selectedOrthoPkgId}
-                      onClick={async () => {
-                        setOrthoLoading(true);
-                        try {
-                          const totalNum = Number(orthoPrice || 0);
-                          const chargeToday =
-                            orthoPaymentType === 'ONE_TIME'
-                              ? totalNum
-                              : Number(orthoDownPayment || 0);
-                          const selectedDoc = doctors.find((d: any) => d.id === selectedDoctorId);
-                          const docLabel = selectedDoc?.nickname || selectedDoc?.fullName || '';
-                          const selPkg = orthoPackages.find((p) => p.id === selectedOrthoPkgId);
-                          const res = await fetch('/api/ortho/patient-packages', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                              patientId: patient.id,
-                              packageId: selectedOrthoPkgId,
-                              customTotalAmount: totalNum,
-                              customDownPayment: chargeToday,
-                              customInstallmentCount:
-                                orthoPaymentType === 'ONE_TIME'
-                                  ? 1
-                                  : Number(orthoInstallmentCount || 24),
-                              customInstallmentAmount:
-                                orthoPaymentType === 'ONE_TIME'
-                                  ? 0
-                                  : Number(orthoInstallmentAmt || 0),
-                              notes: [
-                                orthoPaymentType === 'ONE_TIME'
-                                  ? 'ชำระทีเดียวเต็มจำนวน'
-                                  : `ผ่อนชำระ ${orthoInstallmentCount} งวด x ${Number(orthoInstallmentAmt || 0).toLocaleString()} บาท`,
-                                docLabel ? `แพทย์: ${docLabel}` : '',
-                                orthoNotes.trim(),
-                              ]
-                                .filter(Boolean)
-                                .join(' | '),
-                            }),
-                          });
-                          if (res.ok && chargeToday > 0) {
-                            await handleAddProcedure(
-                              'D70',
-                              orthoPaymentType === 'ONE_TIME'
-                                ? `แพ็กเกจจัดฟัน ${selPkg?.name || ''} (จ่ายทีเดียว)${docLabel ? ` - ${docLabel}` : ''}`
-                                : `เงินดาวน์จัดฟัน ${selPkg?.name || ''}${docLabel ? ` - ${docLabel}` : ''}`,
-                              chargeToday
-                            );
-                          }
-                        } finally {
-                          setOrthoLoading(false);
-                        }
-                      }}
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 text-white font-bold shadow-sm transition-all"
-                    >
-                      {orthoLoading
-                        ? 'กำลังเริ่มแพ็กเกจ...'
-                        : orthoPaymentType === 'ONE_TIME'
-                        ? `✓ เริ่มแพ็กเกจ & เพิ่มยอดเต็มจำนวน (${Number(orthoPrice || 0).toLocaleString()} ฿) เข้าบิล`
-                        : `✓ เริ่มแพ็กเกจ & เพิ่มเงินดาวน์ (${Number(orthoDownPayment || 0).toLocaleString()} ฿) เข้าบิล`}
-                    </button>
+                        <div className="grid grid-cols-12 gap-2 items-start">
+                          <label className="col-span-3 text-[11px] font-bold text-slate-700 pt-2">
+                            ราคาแพ็กเกจ:
+                          </label>
+                          <div className="col-span-9 space-y-1">
+                            <input
+                              type="number"
+                              min="0"
+                              value={orthoPrice}
+                              onChange={(e) => setOrthoPrice(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold text-slate-900"
+                            />
+                            <p className="text-[10px] text-slate-400">
+                              ราคาแพ็กเกจสามารถเปลี่ยนแปลงได้ตามแพทย์กำหนด
+                            </p>
+                          </div>
+                        </div>
+
+                        {showCustomOrthoForm && (
+                          <div className="p-3 rounded-xl bg-teal-50/60 border border-teal-200 space-y-2">
+                            <div className="font-bold text-teal-900 text-[11px]">
+                              สร้างแพ็กเกจเฉพาะบุคคลสำหรับคนไข้รายนี้
+                            </div>
+                            <input
+                              type="text"
+                              value={customOrthoName}
+                              onChange={(e) => setCustomOrthoName(e.target.value)}
+                              placeholder="ชื่อแพ็กเกจเฉพาะบุคคล..."
+                              className="w-full px-3 py-1.5 rounded-xl border border-teal-300 bg-white text-xs"
+                            />
+                            <div className="grid grid-cols-3 gap-2">
+                              <div>
+                                <label className="text-[10px] text-slate-600">เงินดาวน์</label>
+                                <input
+                                  type="number"
+                                  value={customOrthoDown}
+                                  onChange={(e) => setCustomOrthoDown(e.target.value)}
+                                  className="w-full px-2.5 py-1 rounded-lg border border-teal-300 bg-white font-mono text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[10px] text-slate-600">จำนวนงวด</label>
+                                <input
+                                  type="number"
+                                  value={customOrthoCount}
+                                  onChange={(e) => setCustomOrthoCount(e.target.value)}
+                                  className="w-full px-2.5 py-1 rounded-lg border border-teal-300 bg-white font-mono text-xs"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[10px] text-slate-600">ผ่อนงวดละ</label>
+                                <input
+                                  type="number"
+                                  value={customOrthoInstallment}
+                                  onChange={(e) => setCustomOrthoInstallment(e.target.value)}
+                                  className="w-full px-2.5 py-1 rounded-lg border border-teal-300 bg-white font-mono text-xs"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setShowCustomOrthoForm((prev) => !prev)}
+                            className={`px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition-colors ${
+                              showCustomOrthoForm
+                                ? 'bg-teal-800 text-white'
+                                : 'bg-teal-600 hover:bg-teal-700 text-white'
+                            }`}
+                          >
+                            สร้างแพ็กเกจเฉพาะบุคคล
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              orthoLoading ||
+                              (showCustomOrthoForm ? !customOrthoName.trim() : !selectedOrthoPkgId)
+                            }
+                            onClick={async () => {
+                              setOrthoLoading(true);
+                              try {
+                                const totalNum = Number(orthoPrice || 0);
+                                const selectedDoc = doctors.find((d: any) => d.id === selectedDoctorId);
+                                const docLabel = selectedDoc?.nickname || selectedDoc?.fullName || '';
+                                const res = await fetch('/api/ortho/patient-packages', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify(
+                                    showCustomOrthoForm
+                                      ? {
+                                          patientId: patient.id,
+                                          customName: customOrthoName.trim(),
+                                          customTotalAmount: totalNum,
+                                          customDownPayment: Number(customOrthoDown || 0),
+                                          customInstallmentCount: Number(customOrthoCount || 24),
+                                          customInstallmentAmount: Number(customOrthoInstallment || 0),
+                                          notes: docLabel ? `แพทย์: ${docLabel}` : '',
+                                        }
+                                      : {
+                                          patientId: patient.id,
+                                          packageId: selectedOrthoPkgId,
+                                          customTotalAmount: totalNum,
+                                          customDownPayment:
+                                            orthoPaymentType === 'ONE_TIME'
+                                              ? totalNum
+                                              : Number(orthoDownPayment || 0),
+                                          customInstallmentCount:
+                                            orthoPaymentType === 'ONE_TIME'
+                                              ? 1
+                                              : Number(orthoInstallmentCount || 24),
+                                          customInstallmentAmount:
+                                            orthoPaymentType === 'ONE_TIME'
+                                              ? 0
+                                              : Number(orthoInstallmentAmt || 0),
+                                          notes: docLabel ? `แพทย์: ${docLabel}` : '',
+                                        }
+                                  ),
+                                });
+                                if (res.ok) {
+                                  setShowCustomOrthoForm(false);
+                                  setCustomOrthoName('');
+                                  await reloadPatientPackages();
+                                  await onRefresh();
+                                }
+                              } finally {
+                                setOrthoLoading(false);
+                              }
+                            }}
+                            className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
+                          >
+                            {orthoLoading ? 'กำลังเริ่มแพ็กเกจ...' : 'เริ่มแพ็กเกจ'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
 
             {/* Section 3: ยา และสินค้า */}
