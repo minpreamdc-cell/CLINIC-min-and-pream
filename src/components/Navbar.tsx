@@ -39,6 +39,7 @@ export default function Navbar() {
   const [currentTime, setCurrentTime] = useState<string>('');
   const [isRoleDropdownOpen, setIsRoleDropdownOpen] = useState(false);
   const [loadingRole, setLoadingRole] = useState(false);
+  const [isCatalogGroupOpen, setIsCatalogGroupOpen] = useState(true);
   const [dbUsers, setDbUsers] = useState<any[]>([]);
   const [pendingSwitchUser, setPendingSwitchUser] = useState<{
     username: string;
@@ -164,26 +165,47 @@ export default function Navbar() {
     window.location.href = '/login';
   };
 
+  const catalogGroupKeys = ['procedures', 'ortho', 'lab'];
+  const isInsideCatalogGroup =
+    pathname.startsWith('/procedures') ||
+    pathname.startsWith('/ortho') ||
+    pathname.startsWith('/lab');
+
   const navItems = [
     { key: 'dashboard', label: 'แดชบอร์ด & รายรับจ่าย', href: '/dashboard', icon: LayoutDashboard },
     { key: 'queue', label: 'คิววันนี้', href: '/', icon: Clock },
     { key: 'appointments', label: 'ประวัติรายการนัดหมาย', href: '/appointments', icon: Calendar },
     { key: 'patients', label: 'คนไข้ & X-Ray', href: '/patients', icon: Users },
-    { key: 'procedures', label: 'รายการรักษา & ราคา', href: '/procedures', icon: Stethoscope },
     { key: 'recall', label: 'ติดตามคนไข้ & LINE', href: '/recall', icon: BellRing },
     { key: 'billing', label: 'การเงิน & ใบเสร็จ', href: '/billing', icon: CreditCard },
-    { key: 'ortho', label: 'จัดฟัน', href: '/ortho', icon: Smile },
-    { key: 'lab', label: 'งานแลป', href: '/lab', icon: FlaskConical },
+    { key: 'catalog_group', label: 'หมวดหมู่ / แพ็คเกจจัดฟัน', href: '/ortho', icon: Smile, isGroup: true },
     { key: 'inventory', label: 'คลังเวชภัณฑ์', href: '/inventory', icon: Package },
     { key: 'operations', label: 'อบเครื่องมือ & ตารางหมอ', href: '/operations', icon: ShieldCheck },
     { key: 'reports', label: 'รายงาน & DF แพทย์', href: '/reports', icon: BarChart3 },
     { key: 'settings', label: 'ตั้งค่า', href: '/settings', icon: Settings },
   ];
 
+  const catalogSubItems = [
+    { key: 'procedures', label: 'รายการรักษา & ราคา', href: '/procedures', icon: Stethoscope },
+    { key: 'ortho', label: 'จัดฟัน', href: '/ortho', icon: Smile },
+    { key: 'lab', label: 'งานแลป', href: '/lab', icon: FlaskConical },
+  ];
+
   const currentRole = currentUser?.role;
+
+  const visibleCatalogSubItems = currentRole
+    ? catalogSubItems.filter((item) => {
+        const allowed = MENU_PERMISSIONS[item.key];
+        if (!allowed) return true;
+        return allowed.includes(currentRole as UserRole);
+      })
+    : [];
 
   const visibleNavItems = currentRole
     ? navItems.filter((item) => {
+        if ((item as any).isGroup) {
+          return visibleCatalogSubItems.length > 0;
+        }
         const allowed = MENU_PERMISSIONS[item.key];
         if (!allowed) return true;
         return allowed.includes(currentRole as UserRole);
@@ -360,6 +382,89 @@ export default function Navbar() {
             ) : (
             visibleNavItems.map((item) => {
               const Icon = item.icon;
+
+              if ((item as any).isGroup) {
+                const groupExpanded = isCatalogGroupOpen || isInsideCatalogGroup;
+                return (
+                  <div key={item.key} className="space-y-1">
+                    <button
+                      type="button"
+                      title={!isExpanded ? item.label : undefined}
+                      onClick={() => setIsCatalogGroupOpen((prev) => !prev)}
+                      className={`group relative w-full flex items-center rounded-xl transition-all duration-200 ${
+                        isExpanded || isMobileOpen
+                          ? 'px-3.5 py-2.5 gap-3 justify-between'
+                          : 'p-3 justify-center'
+                      } ${
+                        isInsideCatalogGroup
+                          ? 'bg-sky-50 text-sky-900 font-bold border border-sky-200/70'
+                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900 font-semibold'
+                      }`}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon
+                          className={`w-5 h-5 shrink-0 transition-transform duration-200 group-hover:scale-110 ${
+                            isInsideCatalogGroup ? 'text-teal-600' : 'text-slate-500 group-hover:text-sky-600'
+                          }`}
+                        />
+                        <span
+                          className={`text-xs whitespace-nowrap transition-all duration-200 ${
+                            isExpanded || isMobileOpen
+                              ? 'opacity-100 translate-x-0'
+                              : 'opacity-0 -translate-x-2 hidden'
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </span>
+                      {(isExpanded || isMobileOpen) &&
+                        (groupExpanded ? (
+                          <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 shrink-0 text-slate-400" />
+                        ))}
+
+                      {!isExpanded && !isMobileOpen && (
+                        <div className="pointer-events-none fixed left-20 ml-2 px-2.5 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-lg z-50">
+                          {item.label}
+                        </div>
+                      )}
+                    </button>
+
+                    {groupExpanded && (isExpanded || isMobileOpen) && (
+                      <div className="ml-4 pl-3 border-l-2 border-slate-200 space-y-1">
+                        {visibleCatalogSubItems.map((sub) => {
+                          const SubIcon = sub.icon;
+                          const isSubActive =
+                            pathname === sub.href || pathname.startsWith(sub.href);
+                          return (
+                            <Link
+                              key={sub.key}
+                              href={sub.href}
+                              onClick={() => {
+                                if (!isPinned) setIsHovered(false);
+                              }}
+                              className={`group flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all ${
+                                isSubActive
+                                  ? 'bg-gradient-to-r from-sky-600 to-teal-500 text-white font-semibold shadow-sm shadow-sky-500/20'
+                                  : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                              }`}
+                            >
+                              <SubIcon
+                                className={`w-4 h-4 shrink-0 ${
+                                  isSubActive ? 'text-white' : 'text-slate-400 group-hover:text-sky-600'
+                                }`}
+                              />
+                              <span className="whitespace-nowrap">{sub.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
               const isActive =
                 pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
 
