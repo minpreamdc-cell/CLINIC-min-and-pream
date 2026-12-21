@@ -1,9 +1,9 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { canVoidBilling } from '@/lib/auth-types';
 
 export async function POST(
   req: NextRequest,
@@ -11,15 +11,54 @@ export async function POST(
 ) {
   try {
     const user = await getCurrentUser();
-    if (!user || !canVoidBilling(user.role)) {
+    if (!user) {
+      return NextResponse.json({ error: 'กรุณาเข้าสู่ระบบก่อนใช้งาน' }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const reason = String(body.reason || '').trim();
+    const managerPassword = String(body.managerPassword || '').trim();
+    const managerUsername = String(body.managerUsername || '').trim();
+
+    if (!reason) {
       return NextResponse.json(
-        { error: 'เฉพาะหัวหน้าเคาน์เตอร์หรือผู้จัดการเท่านั้นที่สามารถยกเลิกใบเสร็จ / รายการค้างชำระได้' },
+        { error: 'กรุณาระบุสาเหตุการยกเลิกใบเสร็จ' },
+        { status: 400 }
+      );
+    }
+
+    if (!managerPassword) {
+      return NextResponse.json(
+        { error: 'กรุณากรอกรหัสผ่านหรือ PIN ผู้จัดการคลินิกเพื่อยืนยันการยกเลิก' },
         { status: 403 }
       );
     }
 
-    const body = await req.json().catch(() => ({}));
-    const reason = (body.reason || '').trim() || 'ยกเลิกโดยหัวหน้าเคาน์เตอร์/ผู้จัดการ';
+    // Verify strictly against active ADMIN (ผู้จัดการคลินิก) accounts
+    const adminWhere: any = { role: 'ADMIN', isActive: true };
+    if (managerUsername) {
+      adminWhere.username = managerUsername;
+    }
+    const adminUsers = await prisma.user.findMany({ where: adminWhere });
+
+    let approvingManager: any = null;
+    for (const admin of adminUsers) {
+      const pwOk = admin.passwordHash
+        ? await bcrypt.compare(managerPassword, admin.passwordHash).catch(() => false)
+        : false;
+      const pinOk = Boolean(admin.pinCode && managerPassword === admin.pinCode);
+      if (pwOk || pinOk) {
+        approvingManager = admin;
+        break;
+      }
+    }
+
+    if (!approvingManager) {
+      return NextResponse.json(
+        { error: 'รหัสผู้จัดการคลินิกไม่ถูกต้อง เฉพาะผู้จัดการคลินิกเท่านั้นที่สามารถยกเลิกใบเสร็จได้' },
+        { status: 403 }
+      );
+    }
 
     const existing = await prisma.invoice.findUnique({
       where: { id: params.id },
@@ -58,11 +97,14 @@ export async function POST(
         action: isReceiptVoid ? 'VOID_RECEIPT' : 'CANCEL_UNPAID_INVOICE',
         entityType: 'Invoice',
         entityId: params.id,
-        details: `${isReceiptVoid ? 'ยกเลิกใบเสร็จ' : 'ยกเลิกรายการค้างชำระ'} บิล ${existing.invoiceNo} (คนไข้: ${existing.patient?.firstNameTh || ''} ${existing.patient?.lastNameTh || ''}) เหตุผล: ${reason}`,
+        details: `${isReceiptVoid ? 'ยกเลิกใบเสร็จ' : 'ยกเลิกรายการค้างชำระ'} บิล ${existing.invoiceNo} (คนไข้: ${existing.patient?.firstNameTh || ''} ${existing.patient?.lastNameTh || ''}) เหตุผล: ${reason} | ผู้อนุมัติ (ผู้จัดการ): ${approvingManager.fullName || approvingManager.username}`,
       },
     });
 
-    return NextResponse.json({ invoice: updated });
+    return NextResponse.json({
+      invoice: updated,
+      approvedBy: approvingManager.fullName || approvingManager.username,
+    });
   } catch (error) {
     console.error('Void invoice error:', error);
     return NextResponse.json({ error: 'ไม่สามารถยกเลิกรายการได้' }, { status: 500 });

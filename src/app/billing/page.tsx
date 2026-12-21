@@ -36,9 +36,14 @@ function BillingContent() {
   const [waitingVisits, setWaitingVisits] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [currentUserRole, setCurrentUserRole] = useState<string>('');
   const [voidingId, setVoidingId] = useState<string | null>(null);
+  const [voidTarget, setVoidTarget] = useState<any | null>(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [voidManagerPassword, setVoidManagerPassword] = useState('');
+  const [voidError, setVoidError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/auth/me', { cache: 'no-store' })
@@ -49,24 +54,44 @@ function BillingContent() {
       .catch(() => {});
   }, []);
 
-  const handleVoidInvoice = async (inv: any) => {
-    const isReceipt = inv.status === 'PAID' || (inv.receipts && inv.receipts.length > 0);
-    const label = isReceipt ? `ยกเลิกใบเสร็จ (${inv.invoiceNo})` : `ยกเลิกรายการค้างชำระ (${inv.invoiceNo})`;
-    const reason = window.prompt(`กรุณาระบุเหตุผลในการ${label}:`, 'ข้อมูลผิดพลาด / ยกเลิกรายการ');
-    if (reason === null) return;
+  const handleVoidInvoice = (inv: any) => {
+    setVoidTarget(inv);
+    setVoidReason('');
+    setVoidManagerPassword('');
+    setVoidError(null);
+  };
 
-    setVoidingId(inv.id);
+  const handleConfirmVoidSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!voidTarget) return;
+    if (!voidReason.trim()) {
+      setVoidError('กรุณาระบุสาเหตุการยกเลิกใบเสร็จ');
+      return;
+    }
+    if (!voidManagerPassword.trim()) {
+      setVoidError('กรุณากรอกรหัสผ่าน / PIN ผู้จัดการคลินิก');
+      return;
+    }
+
+    setVoidingId(voidTarget.id);
+    setVoidError(null);
     try {
-      const res = await fetch(`/api/invoices/${inv.id}/void`, {
+      const res = await fetch(`/api/invoices/${voidTarget.id}/void`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({
+          reason: voidReason.trim(),
+          managerPassword: voidManagerPassword.trim(),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'ไม่สามารถยกเลิกได้');
+      setVoidTarget(null);
+      setVoidReason('');
+      setVoidManagerPassword('');
       await fetchBillingData();
     } catch (err: any) {
-      alert(err.message || 'เกิดข้อผิดพลาดในการยกเลิก');
+      setVoidError(err.message || 'เกิดข้อผิดพลาดในการยกเลิก');
     } finally {
       setVoidingId(null);
     }
@@ -429,8 +454,27 @@ function BillingContent() {
   };
 
   // Filter invoices
+  const toLocalDateStr = (val?: string | Date | null) => {
+    if (!val) return '';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-CA');
+  };
+
   const filteredInvoices = invoices.filter((inv) => {
     if (statusFilter !== 'all' && inv.status !== statusFilter) return false;
+    if (dateFilter) {
+      const invDate = toLocalDateStr(inv.createdAt);
+      const hasMatchingReceipt = Array.isArray(inv.receipts)
+        ? inv.receipts.some((r: any) => toLocalDateStr(r.receiptDate) === dateFilter)
+        : false;
+      const hasMatchingPayment = Array.isArray(inv.payments)
+        ? inv.payments.some((p: any) => toLocalDateStr(p.paymentDate) === dateFilter)
+        : false;
+      if (invDate !== dateFilter && !hasMatchingReceipt && !hasMatchingPayment) {
+        return false;
+      }
+    }
     if (search) {
       const q = search.toLowerCase();
       const matchNo = inv.invoiceNo.toLowerCase().includes(q);
@@ -522,7 +566,34 @@ function BillingContent() {
           />
         </div>
 
-        <div className="flex gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex items-center gap-1.5 px-2.5 py-1 border border-slate-300 rounded-xl bg-white">
+            <Calendar className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="text-xs text-slate-700 bg-transparent focus:outline-none cursor-pointer"
+              aria-label="เลือกวันที่ค้นหา"
+            />
+            {dateFilter && (
+              <button
+                type="button"
+                onClick={() => setDateFilter('')}
+                className="p-0.5 rounded text-slate-400 hover:text-rose-600"
+                title="ล้างวันที่"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setDateFilter(new Date().toLocaleDateString('en-CA'))}
+            className="px-3 py-1.5 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition-colors"
+          >
+            วันนี้
+          </button>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -1643,6 +1714,130 @@ function BillingContent() {
               </div>
             </div>
           )}
+        </div>
+      )}
+      {/* Manager Authorization Popup for Voiding Receipt / Invoice */}
+      {voidTarget && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4 animate-in fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl border border-rose-200 w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-gradient-to-r from-rose-700 to-rose-600 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-white/15">
+                  <AlertCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold">
+                    ยืนยันการยกเลิกใบเสร็จ / บิล
+                  </h3>
+                  <p className="text-[11px] text-rose-100">
+                    ต้องยืนยันรหัสผู้จัดการคลินิกเท่านั้น
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVoidTarget(null)}
+                className="p-1 rounded-lg bg-white/10 hover:bg-white/20"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmVoidSubmit} className="p-5 space-y-4 text-xs">
+              <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">เลขที่บิล:</span>
+                  <span className="font-mono font-bold text-rose-800">{voidTarget.invoiceNo}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">คนไข้:</span>
+                  <span className="font-bold text-slate-900">
+                    {voidTarget.patient?.firstNameTh} {voidTarget.patient?.lastNameTh} ({voidTarget.patient?.dn})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">ยอดเงินสุทธิ:</span>
+                  <span className="font-mono font-bold text-slate-900">
+                    {formatCurrency(voidTarget.netAmount)}
+                  </span>
+                </div>
+              </div>
+
+              {voidError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 font-bold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{voidError}</span>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="block font-bold text-slate-800">
+                  สาเหตุการยกเลิก <span className="text-rose-600">*</span>
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {['คิดเงินผิดยอด', 'ออกใบเสร็จซ้ำ', 'เปลี่ยนช่องทางชำระ', 'คนไข้ขอยกเลิกรายการ'].map(
+                    (preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setVoidReason(preset)}
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                          voidReason === preset
+                            ? 'bg-rose-600 text-white border-rose-600'
+                            : 'bg-white text-slate-600 border-slate-300 hover:bg-rose-50'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    )
+                  )}
+                </div>
+                <textarea
+                  rows={2}
+                  required
+                  value={voidReason}
+                  onChange={(e) => setVoidReason(e.target.value)}
+                  placeholder="ระบุสาเหตุการยกเลิกใบเสร็จอย่างชัดเจน..."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-bold text-slate-800">
+                  รหัสผ่าน / PIN ผู้จัดการคลินิก <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  value={voidManagerPassword}
+                  onChange={(e) => setVoidManagerPassword(e.target.value)}
+                  placeholder="กรอกรหัสผ่านหรือ PIN ผู้จัดการคลินิก"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+                />
+                <p className="text-[10px] text-slate-500">
+                  * ระบบจะตรวจสอบสิทธิ์กับบัญชีผู้จัดการคลินิก (ADMIN) และบันทึกชื่อผู้อนุมัติใน Audit Log
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setVoidTarget(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50"
+                >
+                  ปิด
+                </button>
+                <button
+                  type="submit"
+                  disabled={Boolean(voidingId)}
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-sm disabled:opacity-50"
+                >
+                  {voidingId ? 'กำลังตรวจสอบ...' : 'ยืนยันยกเลิกใบเสร็จ'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
