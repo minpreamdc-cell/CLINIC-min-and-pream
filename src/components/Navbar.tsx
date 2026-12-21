@@ -189,9 +189,9 @@ export default function Navbar() {
   ];
 
   const catalogSubItems = [
-    { key: 'procedures', label: 'รายการรักษา & ราคา', href: '/procedures', icon: Stethoscope },
-    { key: 'ortho', label: 'จัดฟัน', href: '/ortho', icon: Smile },
-    { key: 'lab-catalog', label: 'ลิสต์งานแลป', href: '/lab-catalog', icon: ListChecks },
+    { key: 'procedures', label: 'เพิ่มรายการรักษา & ราคา', href: '/procedures', icon: Stethoscope },
+    { key: 'ortho', label: 'เพิ่มรายการจัดฟัน', href: '/ortho', icon: Smile },
+    { key: 'lab-catalog', label: 'เพิ่มรายการงานแลป', href: '/lab-catalog', icon: ListChecks },
   ];
 
   const currentRole = currentUser?.role;
