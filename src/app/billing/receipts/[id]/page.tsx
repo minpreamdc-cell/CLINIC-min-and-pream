@@ -145,14 +145,24 @@ export default function ReceiptDetailPage() {
 
       {/* Void Notice Banner */}
       {receipt.isVoided && (
-        <div className="p-4 bg-rose-50 border-2 border-rose-400 rounded-2xl flex items-center gap-3 text-xs text-rose-900">
-          <XCircle className="w-6 h-6 text-rose-600 flex-shrink-0" />
-          <div>
-            <p className="font-bold text-sm">ใบเสร็จรับเงินฉบับนี้ถูกยกเลิกแล้ว (VOIDED)</p>
-            <p>
-              ผู้ดำเนินการยกเลิก: <strong>{receipt.voidedBy}</strong> เมื่อ {formatThaiDateTime(receipt.voidedAt)}
+        <div className="p-4 bg-rose-50 border-2 border-rose-400 rounded-2xl flex items-start gap-3 text-xs text-rose-900">
+          <XCircle className="w-6 h-6 text-rose-600 flex-shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <p className="font-black text-sm text-rose-700">
+              ใบเสร็จรับเงินฉบับนี้ถูกยกเลิกแล้ว (VOID)
             </p>
-            <p>เหตุผล: {receipt.voidReason}</p>
+            <p>
+              ผู้ยกเลิก: <strong>{receipt.voidedBy || '-'}</strong>
+              {receipt.approvedBy ? (
+                <>
+                  {' '}• อนุมัติโดย: <strong>{receipt.approvedBy}</strong>
+                </>
+              ) : null}
+            </p>
+            {receipt.voidedAt && (
+              <p>เวลาที่ยกเลิก: <strong>{formatThaiDateTime(receipt.voidedAt)}</strong></p>
+            )}
+            <p>เหตุผล: <strong>{receipt.voidReason || '-'}</strong></p>
           </div>
         </div>
       )}
@@ -161,7 +171,15 @@ export default function ReceiptDetailPage() {
       <div className="flex justify-center">
         {format === 'A4' ? (
           /* A4 Format View */
-          <div className="bg-white w-full max-w-3xl p-8 sm:p-10 rounded-2xl shadow-md border border-slate-200 text-slate-800 space-y-6">
+          <div className="relative bg-white w-full max-w-3xl p-8 sm:p-10 rounded-2xl shadow-md border border-slate-200 text-slate-800 space-y-6 overflow-hidden">
+            {receipt.isVoided && (
+              <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-10">
+                <div className="border-8 border-rose-600/35 text-rose-600/35 font-black text-5xl sm:text-6xl tracking-widest uppercase px-8 py-4 rounded-2xl -rotate-12 text-center">
+                  ยกเลิกแล้ว
+                  <div className="text-3xl sm:text-4xl mt-1">VOID</div>
+                </div>
+              </div>
+            )}
             {/* Clinic Header */}
             <div className="flex justify-between items-start border-b-2 border-slate-800 pb-5">
               <div>
